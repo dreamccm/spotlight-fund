@@ -112,14 +112,18 @@ function readForm() {
     desc: $("f_desc").value };
 }
 function writeForm(p) {
-  $("f_name").value = p.name; $("f_type").value = p.type; refreshBreeds();
-  const set = (id, v) => { $(id).value = v; };
+  p = Object.assign({ name: "", type: 1, age: 0, gender: 1, breed1: 307, breed2: 0,
+    color1: 1, color2: 0, color3: 0, size: 2, fur: 1, health: 1, vacc: 3, deworm: 3,
+    ster: 3, qty: 1, fee: 0, state: 41326, photos: 0, videos: 0, desc: "" }, p);
+  if (p.desc === undefined && p.description !== undefined) p.desc = p.description;
+  $("f_name").value = p.name || ""; $("f_type").value = p.type; refreshBreeds();
+  const set = (id, v) => { $(id).value = (v === undefined || v === null) ? "" : v; };
   set("f_age", p.age); set("f_gender", p.gender); set("f_breed1", p.breed1); set("f_breed2", p.breed2);
   set("f_color1", p.color1); set("f_color2", p.color2); set("f_color3", p.color3);
   set("f_size", p.size); set("f_fur", p.fur); set("f_health", p.health);
   set("f_vacc", p.vacc); set("f_deworm", p.deworm); set("f_ster", p.ster);
   set("f_qty", p.qty); set("f_fee", p.fee); set("f_state", p.state);
-  set("f_photos", p.photos); set("f_videos", p.videos); set("f_desc").value = p.desc;
+  set("f_photos", p.photos); set("f_videos", p.videos); $("f_desc").value = p.desc || "";
   updateWordCount();
 }
 function updateWordCount() {
@@ -351,11 +355,12 @@ async function init() {
   document.querySelectorAll(".preset").forEach(btn =>
     btn.addEventListener("click", async () => {
       writeForm(PRESETS[Number(btn.dataset.i)].profile);
-      await diagnose();
+      try { await diagnose(); } catch (err) { console.error(err); toast("⚠️ Diagnosis failed: " + err.message); }
     }));
   $("f_type").addEventListener("change", refreshBreeds);
   $("f_desc").addEventListener("input", updateWordCount);
-  $("profileForm").addEventListener("submit", e => { e.preventDefault(); diagnose(); });
+  $("profileForm").addEventListener("submit", e => { e.preventDefault();
+    diagnose().catch(err => { console.error(err); toast("⚠️ Diagnosis failed: " + err.message); }); });
   $("photoInput").addEventListener("change", e => { if (e.target.files[0]) checkPhoto(e.target.files[0]); });
   $("cheerBtn").addEventListener("click", cheer);
   $("copyShareBtn").addEventListener("click", () => copyText($("shareText").value, "Share text copied ✓"));
@@ -363,7 +368,11 @@ async function init() {
   writeForm(PRESETS[0].profile);
 
   try {
+    if (typeof ort === "undefined") throw new Error("ONNX Runtime script did not load");
     ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+    ort.env.wasm.numThreads = 1;   // GitHub Pages sends no COOP/COEP, so no SharedArrayBuffer threads
+    ort.env.wasm.proxy = false;
+    $("modelStatus").textContent = "Loading AI model… (downloading)";
     const parts = await Promise.all([1, 2, 3, 4, 5, 6].map((i) =>
       fetch("model/model.onnx.b64.part0" + i).then((r) => {
         if (!r.ok) throw new Error("model part " + i + ": HTTP " + r.status);
@@ -373,11 +382,22 @@ async function init() {
     const bin = atob(b64.replace(/\s/g, ""));
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    session = await ort.InferenceSession.create(bytes);
+    $("modelStatus").textContent = "Loading AI model… (starting engine)";
+    session = await Promise.race([
+      ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] }),
+      new Promise((_, reject) => setTimeout(
+        () => reject(new Error("engine start timed out after 45s")), 45000)),
+    ]);
     $("modelStatus").textContent = "AI ready — runs 100% in your browser.";
     await diagnose();  // show Brownie's diagnosis immediately
   } catch (err) {
+    console.error(err);
     $("modelStatus").textContent = "⚠️ Model failed to load (" + err.message + "). Check your connection and reload.";
+    toast("⚠️ AI model failed to load: " + err.message);
   }
 }
-init();
+init().catch(err => {
+  console.error(err);
+  const el = $("modelStatus");
+  if (el) el.textContent = "⚠️ Page failed to initialise (" + err.message + "). Please reload.";
+});
