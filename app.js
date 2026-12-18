@@ -1,0 +1,383 @@
+"use strict";
+/* Spotlight Fund — on-device adoption-speed diagnosis + fundraiser generator.
+   Feature extraction mirrors stage3.py exactly (parity-tested). */
+
+const $ = id => document.getElementById(id);
+let META = null, session = null, lastProfile = null, lastPred = null;
+
+const PRESETS = [
+  { emoji: "🐕", name: "Brownie", blurb: "9-month mixed-breed boy, 1 photo, short description — a classic spotlight candidate.",
+    profile: { name: "Brownie", type: 1, age: 9, breed1: 307, breed2: 0, gender: 1, color1: 2, color2: 1, color3: 0,
+      size: 2, fur: 1, vacc: 3, deworm: 3, ster: 2, health: 1, qty: 1, fee: 80, state: 41326, photos: 1, videos: 0,
+      desc: "Brownie is a friendly dog looking for a home. Please contact us if interested." } },
+  { emoji: "🐱", name: "Luna", blurb: "3-month kitten, 5 photos, detailed story, no fee — a strong profile.",
+    profile: { name: "Luna", type: 2, age: 3, breed1: 266, breed2: 0, gender: 2, color1: 6, color2: 7, color3: 0,
+      size: 1, fur: 1, vacc: 1, deworm: 1, ster: 3, health: 1, qty: 1, fee: 0, state: 41401, photos: 5, videos: 1,
+      desc: "Luna is a 3 months old kitten born in our foster home. She is playful, gentle and litter trained. " +
+            "She eats kibbles well and loves her indoor play corner. Luna is vaccinated and dewormed, healthy and " +
+            "good with children and other cats. She would suit an apartment or house with a family. " +
+            "Please whatsapp us to adopt this sweet young kitten and give her a forever home!" } },
+  { emoji: "🐈", name: "Kopi", blurb: "5-month tabby, 2 photos, medium description, RM50 fee — room to improve.",
+    profile: { name: "Kopi", type: 2, age: 5, breed1: 299, breed2: 0, gender: 1, color1: 2, color2: 1, color3: 0,
+      size: 2, fur: 1, vacc: 1, deworm: 2, ster: 2, health: 1, qty: 1, fee: 50, state: 41367, photos: 2, videos: 0,
+      desc: "Kopi is an active and curious young cat. He loves to play and is good with people. " +
+            "He is vaccinated. Looking for a loving family to adopt him." } },
+];
+
+/* ---------------- feature extraction (parity with stage3.py) ---------------- */
+function textFeatures(desc) {
+  const low = desc.toLowerCase();
+  const out = {};
+  for (const [name, pat] of Object.entries(META.keyword_groups)) {
+    const m = low.match(new RegExp(pat, "g"));
+    out[name] = m ? m.length : 0;
+    out[name + "_has"] = out[name] > 0 ? 1 : 0;
+  }
+  const words = desc.split(/\s+/).filter(w => w.length > 0);
+  const len = Math.max(desc.length, 1);
+  out.desc_sentences = (desc.match(/[.!?]+/g) || []).length;
+  out.desc_exclaim = (desc.match(/!/g) || []).length;
+  out.desc_question = (desc.match(/\?/g) || []).length;
+  out.desc_caps_ratio = (desc.match(/\p{Lu}/gu) || []).length / len;
+  out.desc_digit = /\d/.test(desc) ? 1 : 0;
+  out.desc_nonalpha_ratio = (desc.match(/[^\p{L}\p{N}\s]/gu) || []).length / len;
+  out.desc_unique_ratio = words.length ? new Set(words.map(w => w.toLowerCase())).size / words.length : 0;
+  out.desc_avg_word_len = words.length ? words.reduce((a, w) => a + w.length, 0) / words.length : 0;
+  out.desc_len_50_150 = (words.length >= 50 && words.length <= 150) ? 1 : 0;
+  out.desc_len_over_200 = words.length > 200 ? 1 : 0;
+  out.kw_groups_present = Object.keys(META.keyword_groups)
+    .reduce((a, k) => a + out[k + "_has"], 0);
+  return out;
+}
+
+function buildFeatures(p) {
+  const desc = p.desc || "", name = (p.name || "").trim();
+  const words = desc.split(/\s+/).filter(w => w.length > 0);
+  const f = {
+    Type: p.type, Age: p.age, age_log1p: Math.log1p(Math.max(p.age, 0)),
+    Breed1: p.breed1, Breed2: p.breed2, Gender: p.gender,
+    Color1: p.color1, Color2: p.color2, Color3: p.color3,
+    MaturitySize: p.size, FurLength: p.fur,
+    Vaccinated: p.vacc, Dewormed: p.deworm, Sterilized: p.ster,
+    Health: p.health, Quantity: p.qty, Fee: p.fee,
+    fee_log1p: Math.log1p(Math.max(p.fee, 0)), fee_is_zero: p.fee === 0 ? 1 : 0,
+    State: p.state, VideoAmt: p.videos, PhotoAmt: p.photos,
+    has_photo: p.photos > 0 ? 1 : 0, has_video: p.videos > 0 ? 1 : 0,
+    desc_chars: desc.length, desc_words: words.length, has_desc: desc.length > 0 ? 1 : 0,
+    has_name: (name !== "" && name.toLowerCase() !== "no name") ? 1 : 0,
+    name_len: (p.name || "").length,
+    num_colors: [p.color1, p.color2, p.color3].filter(c => c !== 0).length,
+    is_mixed_breed: (p.breed1 === 307 || p.breed2 === 307) ? 1 : 0,
+    has_breed2: p.breed2 !== 0 ? 1 : 0,
+    care_yes_count: [p.vacc, p.deworm, p.ster].filter(v => v === 1).length,
+    ...textFeatures(desc),
+  };
+  for (const col of ["Breed1", "Breed2", "State", "Color1"]) {
+    const code = String(f[col]);
+    const te = META.te_maps[col];
+    f[col.toLowerCase() + "_te"] = te.map[code] !== undefined ? te.map[code] : te.global_mean;
+    f[col.toLowerCase() + "_freq_log"] = Math.log1p(META.freq_counts[col][code] || 0);
+  }
+  return META.feature_order.map(k => f[k]);
+}
+
+async function predict(p) {
+  const x = new Float32Array(buildFeatures(p));
+  const out = await session.run({ input: new ort.Tensor("float32", x, [1, x.length]) });
+  return out.variable.data[0];
+}
+
+/* ---------------- form helpers ---------------- */
+function fillSelect(el, items, valueKey, labelKey, extra) {
+  el.innerHTML = (extra || "") + items.map(i =>
+    `<option value="${i[valueKey]}">${i[labelKey]}</option>`).join("");
+}
+function refreshBreeds() {
+  const type = Number($("f_type").value);
+  const breeds = META.breeds.filter(b => b.Type === type)
+    .sort((a, b) => a.BreedName.localeCompare(b.BreedName));
+  fillSelect($("f_breed1"), breeds, "BreedID", "BreedName",
+    `<option value="0">Unknown / not listed</option>`);
+  fillSelect($("f_breed2"), breeds, "BreedID", "BreedName",
+    `<option value="0">— none —</option>`);
+  $("f_breed1").value = "307";
+}
+function readForm() {
+  const n = id => Number($(id).value);
+  return { name: $("f_name").value, type: n("f_type"), age: n("f_age"), gender: n("f_gender"),
+    breed1: n("f_breed1"), breed2: n("f_breed2"), color1: n("f_color1"), color2: n("f_color2"),
+    color3: n("f_color3"), size: n("f_size"), fur: n("f_fur"), health: n("f_health"),
+    vacc: n("f_vacc"), deworm: n("f_deworm"), ster: n("f_ster"), qty: n("f_qty"),
+    fee: n("f_fee"), state: n("f_state"), photos: n("f_photos"), videos: n("f_videos"),
+    desc: $("f_desc").value };
+}
+function writeForm(p) {
+  $("f_name").value = p.name; $("f_type").value = p.type; refreshBreeds();
+  const set = (id, v) => { $(id).value = v; };
+  set("f_age", p.age); set("f_gender", p.gender); set("f_breed1", p.breed1); set("f_breed2", p.breed2);
+  set("f_color1", p.color1); set("f_color2", p.color2); set("f_color3", p.color3);
+  set("f_size", p.size); set("f_fur", p.fur); set("f_health", p.health);
+  set("f_vacc", p.vacc); set("f_deworm", p.deworm); set("f_ster", p.ster);
+  set("f_qty", p.qty); set("f_fee", p.fee); set("f_state", p.state);
+  set("f_photos", p.photos); set("f_videos", p.videos); set("f_desc").value = p.desc;
+  updateWordCount();
+}
+function updateWordCount() {
+  const w = $("f_desc").value.split(/\s+/).filter(x => x).length;
+  $("wordCount").textContent = `(${w} words — 50–150 works best in the data)`;
+}
+function breedName(id) {
+  const b = META.breeds.find(b => b.BreedID === id);
+  return b ? b.BreedName : "Mixed Breed";
+}
+function stateName(id) {
+  const s = META.states.find(s => s.StateID === id);
+  return s ? s.StateName : "Malaysia";
+}
+
+/* ---------------- diagnosis ---------------- */
+const BUCKETS = ["adopted the same day", "adopted within a week", "adopted within a month",
+                 "adopted in 2–3 months", "still waiting after 100+ days"];
+function bucketOf(raw) {
+  const th = META.thresholds;
+  let b = 0; while (b < 4 && raw >= th[b]) b++;
+  return b;
+}
+
+async function diagnose() {
+  if (!session) { toast("AI model is still loading — one moment…"); return; }
+  const p = readForm();
+  lastProfile = p;
+  const raw = await predict(p);
+  lastPred = raw;
+  const bucket = bucketOf(raw);
+  const spotlight = Math.round(Math.min(Math.max(raw, 0), 4) / 4 * 100);
+  const name = p.name.trim() || "This pet";
+  $("results").classList.remove("hidden");
+  $("gauge").style.setProperty("--p", spotlight);
+  $("gaugeNum").textContent = spotlight;
+  const level = spotlight >= 70 ? "High spotlight need" : spotlight >= 55 ? "Moderate spotlight need" : "Already shining";
+  $("resultTitle").textContent = `${name}: ${level} (${spotlight}/100)`;
+  $("resultSummary").textContent =
+    `Profiles like ${name}'s were typically ${BUCKETS[bucket]} ` +
+    `(predicted speed score ${raw.toFixed(2)} on a 0–4 scale, lower is faster). ` +
+    (spotlight >= 45
+      ? "That makes this pet a great candidate for a Spotlight Fund page below."
+      : "This profile is already strong — small tweaks below may still help.");
+
+  /* counterfactual fixes */
+  const fixes = [];
+  const tryFix = async (title, body, mutate) => {
+    const q = JSON.parse(JSON.stringify(p)); mutate(q);
+    const delta = raw - await predict(q);
+    fixes.push({ title, body, delta });
+  };
+  if (p.photos < 5) await tryFix("📸 Add photos (aim for 4–5)",
+    "Profiles with no photo stayed unadopted 100+ days 62.5% of the time, vs 25.7% with 4–5 photos.",
+    q => { q.photos = 5; });
+  const words = p.desc.split(/\s+/).filter(x => x).length;
+  if (words < 50) await tryFix("✍️ Tell a fuller story (50–150 words)",
+    "Add age/story, training, food & living details and a contact method — profiles mentioning these waited less.",
+    q => { q.desc = (q.desc + " " + (q.name || "This pet") + " is " + q.age +
+      " months old, litter trained and eats kibbles well at home. Friendly and good with children. " +
+      "Vaccinated and healthy. Please whatsapp us to adopt!").trim(); });
+  if (!p.name.trim()) await tryFix("🏷️ Give them a name",
+    "Nameless profiles stayed unadopted 100+ days 34.5% of the time, vs 27.4% with a name.",
+    q => { q.name = "Buddy"; });
+  if (p.videos === 0) await tryFix("🎬 Add a short video",
+    "Profiles with a video stayed unadopted 100+ days 21.1% of the time, vs 28.3% without.",
+    q => { q.videos = 1; });
+  if (p.fee > 0) await tryFix("💛 Let sponsors cover the fee",
+    `A RM${p.fee} fee can slow enquiries. Spotlight Fund lets supporters cover it instead of the adopter.`,
+    q => { q.fee = 0; });
+  fixes.sort((a, b) => b.delta - a.delta);
+  $("fixGrid").innerHTML = fixes.length ? fixes.map(fx => `
+    <div class="fix"><strong>${fx.title}</strong>
+      <span class="delta">${fx.delta > 0.005 ? "predicted improvement −" + fx.delta.toFixed(2) + " speed points" : "small predicted effect"}</span>
+      <p>${fx.body}</p></div>`).join("")
+    : `<div class="fix"><strong>🌟 Nothing major to fix</strong><p>This profile already covers the basics. Keep photos fresh and share it widely.</p></div>`;
+
+  /* checklist */
+  const tf = textFeatures(p.desc);
+  const item = (ok, text) => `<li>${ok ? "✅" : "⬜"} ${text}</li>`;
+  $("checklist").innerHTML =
+    item(p.photos >= 4, `4–5 photos (now ${p.photos})`) +
+    item(words >= 50 && words <= 200, `Description 50–150 words (now ${words})`) +
+    item(tf.kw_age_story_has, "Age / life story mentioned") +
+    item(tf.kw_training_has, "Training status mentioned (litter, leash…)") +
+    item(tf.kw_food_living_has, "Food & living situation mentioned") +
+    item(tf.kw_cta_contact_has, "Clear contact / call to action") +
+    item(!!p.name.trim(), "Has a name") +
+    item(p.videos > 0, "Has a video") +
+    `<li>ℹ️ Health info (vaccination, sterilisation) is shown as a trust signal. In historical data,
+     fully-treated pets often waited longer because they had been in care longer — so we never claim
+     treatment itself speeds or slows adoption.</li>`;
+
+  renderFundraiser(p, spotlight);
+  $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* ---------------- fundraiser ---------------- */
+function renderFundraiser(p, spotlight) {
+  const name = p.name.trim() || "This pet";
+  const species = p.type === 1 ? "dog" : "cat";
+  const monthlyCare = p.type === 1 ? 130 : 90;               // RM/month food+care estimate
+  const goal = Math.max(150, Math.round((p.fee + monthlyCare * 2) / 10) * 10);
+  const raised = Math.round(goal * 0.35 / 10) * 10;          // demo progress
+  $("fundraiser").classList.remove("hidden");
+  $("fundCard").innerHTML = `
+    <h3>🔦 Spotlight Fund for ${name}</h3>
+    <p>${name} is a ${p.age}-month-old ${breedName(p.breed1)} ${species} in ${stateName(p.state)} who is
+    still waiting for a forever home. Your support covers ${name}'s care while the spotlight does its work —
+    and if the adoption fee is covered, ${name}'s future family can say yes sooner.</p>
+    <p class="fund-goal"><strong>RM${raised}</strong> raised of <strong>RM${goal}</strong> goal
+    <span class="fineprint">(adoption fee RM${p.fee} + 2 months of food &amp; care at ~RM${monthlyCare}/month)</span></p>
+    <div class="progress"><div style="width:${Math.round(raised / goal * 100)}%"></div></div>
+    <div class="donate-row">
+      ${[10, 30, 50].map(a => `<button data-amt="${a}">Donate RM${a}</button>`).join("")}
+    </div>
+    <p class="sandbox-note">🧪 Sandbox demo — no payment is processed. In production this button opens the
+    shelter's own payment link, so donations go directly to the shelter.</p>`;
+  $("fundCard").querySelectorAll("[data-amt]").forEach(btn =>
+    btn.addEventListener("click", () =>
+      toast(`🧪 Sandbox: RM${btn.dataset.amt} for ${name} — no payment processed. In production this opens the shelter's payment page.`)));
+  $("shareText").value =
+    `🔦 ${name} needs a spotlight! This ${p.age}-month-old ${breedName(p.breed1)} ${species} in ` +
+    `${stateName(p.state)} is waiting for a forever home. Chip in RM10 to cover care and the adoption fee, ` +
+    `or share to help ${name} be seen. 🐾 #SpotlightFund #AdoptDontShop`;
+}
+
+/* ---------------- photo checker (canvas) ---------------- */
+function checkPhoto(file) {
+  const img = new Image();
+  img.onload = () => {
+    const c = $("photoCanvas"), ctx = c.getContext("2d");
+    const scale = 256 / Math.max(img.width, img.height);
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    const gray = new Float32Array(c.width * c.height);
+    let sum = 0;
+    for (let i = 0; i < gray.length; i++) {
+      gray[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+      sum += gray[i];
+    }
+    const mean = sum / gray.length;
+    let varSum = 0;
+    for (let i = 0; i < gray.length; i++) varSum += (gray[i] - mean) ** 2;
+    const contrast = Math.sqrt(varSum / gray.length);
+    // Laplacian variance = sharpness proxy
+    let lapSum = 0, lapSq = 0, n = 0;
+    for (let yy = 1; yy < c.height - 1; yy++) for (let xx = 1; xx < c.width - 1; xx++) {
+      const i = yy * c.width + xx;
+      const lap = 4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - c.width] - gray[i + c.width];
+      lapSum += lap; lapSq += lap * lap; n++;
+    }
+    const sharp = lapSq / n - (lapSum / n) ** 2;
+    const verdict = (v, lo, hi) => v < lo ? ["bad", "too low"] : v > hi ? ["warn", "very high"] : ["ok", "good"];
+    const [bCls, bTxt] = verdict(mean, 70, 210);
+    const [sCls, sTxt] = sharp < 80 ? ["bad", "looks blurry — retake in daylight, tap to focus"]
+      : sharp < 250 ? ["warn", "a little soft"] : ["ok", "nice and sharp"];
+    const [cCls, cTxt] = verdict(contrast, 35, 95);
+    $("photoMetrics").innerHTML = `
+      <div class="metric"><span>Brightness (avg luminance ${mean.toFixed(0)}/255)</span><b class="${bCls}">${bTxt}</b></div>
+      <div class="metric"><span>Sharpness (Laplacian variance ${sharp.toFixed(0)})</span><b class="${sCls}">${sTxt}</b></div>
+      <div class="metric"><span>Contrast (σ ${contrast.toFixed(0)})</span><b class="${cCls}">${cTxt}</b></div>
+      <p class="fineprint">Measured on your device. Thresholds are practical heuristics; the evidence-based
+      checklist on the left is what the data supports.</p>`;
+    $("photoPreview").src = URL.createObjectURL(file);
+    $("photoPreview").classList.remove("hidden");
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+/* ---------------- cheer + bot filter demo ---------------- */
+const pageStart = Date.now();
+let interacted = false, cheerCount = 0;
+const cheerTimes = [];
+["pointerdown", "keydown", "touchstart"].forEach(ev =>
+  addEventListener(ev, () => { interacted = true; }, { passive: true }));
+
+function cheer() {
+  const now = Date.now();
+  const signals = [];
+  let blocked = null;
+  if ($("hp_field").value !== "") blocked = "honeypot field filled (bots auto-fill hidden fields)";
+  const recent = cheerTimes.filter(t => now - t < 10000);
+  if (recent.length >= 5) blocked = "rate limit: more than 5 cheers in 10 seconds";
+  if (cheerTimes.length && now - cheerTimes[cheerTimes.length - 1] < 250)
+    blocked = "inhuman click speed (<250 ms between cheers)";
+  signals.push(`time on page: ${((now - pageStart) / 1000).toFixed(1)}s`);
+  signals.push(`real interaction seen: ${interacted ? "yes" : "no"}`);
+  signals.push(`automation flag (navigator.webdriver): ${navigator.webdriver ? "YES" : "no"}`);
+  signals.push(`cheers in last 10s: ${recent.length}`);
+  if (navigator.webdriver) blocked = blocked || "browser reports automation (webdriver)";
+  if (blocked) {
+    $("botReport").innerHTML = `<span class="blocked">🚫 Cheer not counted — ${blocked}.</span><br>
+      Signals: ${signals.join(" · ")}`;
+    return;
+  }
+  cheerTimes.push(now); cheerCount++;
+  $("cheerCount").textContent = cheerCount;
+  $("botReport").innerHTML = `<span class="passed">✅ Cheer counted.</span>
+    Signals: ${signals.join(" · ")}<br>
+    <span class="fineprint">In production, cheers are re-verified server-side (account age, IP/device
+    reputation, anomaly detection) before sponsor matching funds are released.</span>`;
+}
+
+/* ---------------- misc ---------------- */
+let toastTimer;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), 4200);
+}
+async function copyText(text, msg) {
+  try { await navigator.clipboard.writeText(text); $("copyMsg").textContent = msg; }
+  catch { $("copyMsg").textContent = "Copy failed — select the text manually."; }
+  setTimeout(() => { $("copyMsg").textContent = ""; }, 3000);
+}
+
+async function init() {
+  META = await (await fetch("model_meta.json")).json();
+  fillSelect($("f_color1"), META.colors, "ColorID", "ColorName");
+  fillSelect($("f_color2"), META.colors, "ColorID", "ColorName", `<option value="0">— none —</option>`);
+  fillSelect($("f_color3"), META.colors, "ColorID", "ColorName", `<option value="0">— none —</option>`);
+  fillSelect($("f_state"), META.states, "StateID", "StateName");
+  $("f_state").value = "41326";
+  refreshBreeds();
+  $("presetRow").innerHTML = PRESETS.map((p, i) => `
+    <button class="preset" data-i="${i}"><span class="emoji">${p.emoji}</span>
+    <strong>${p.name}</strong><span>${p.blurb}</span></button>`).join("");
+  document.querySelectorAll(".preset").forEach(btn =>
+    btn.addEventListener("click", async () => {
+      writeForm(PRESETS[Number(btn.dataset.i)].profile);
+      await diagnose();
+    }));
+  $("f_type").addEventListener("change", refreshBreeds);
+  $("f_desc").addEventListener("input", updateWordCount);
+  $("profileForm").addEventListener("submit", e => { e.preventDefault(); diagnose(); });
+  $("photoInput").addEventListener("change", e => { if (e.target.files[0]) checkPhoto(e.target.files[0]); });
+  $("cheerBtn").addEventListener("click", cheer);
+  $("copyShareBtn").addEventListener("click", () => copyText($("shareText").value, "Share text copied ✓"));
+  $("copyLinkBtn").addEventListener("click", () => copyText(location.href, "Link copied ✓"));
+  writeForm(PRESETS[0].profile);
+
+  try {
+    ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+    const parts = await Promise.all([1, 2, 3, 4, 5, 6].map((i) =>
+      fetch("model/model.onnx.b64.part0" + i).then((r) => {
+        if (!r.ok) throw new Error("model part " + i + ": HTTP " + r.status);
+        return r.text();
+      })));
+    const b64 = parts.join("");
+    const bin = atob(b64.replace(/\s/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    session = await ort.InferenceSession.create(bytes);
+    $("modelStatus").textContent = "AI ready — runs 100% in your browser.";
+    await diagnose();  // show Brownie's diagnosis immediately
+  } catch (err) {
+    $("modelStatus").textContent = "⚠️ Model failed to load (" + err.message + "). Check your connection and reload.";
+  }
+}
+init();

@@ -1,0 +1,294 @@
+{
+ "cv_numeric_codes_63x800": {
+  "qwk_round": 0.3492,
+  "qwk_oof_threshold_tuned_optimistic": 0.4171,
+  "oof_thresholds": [
+   1.5,
+   1.96,
+   2.47,
+   3.0
+  ],
+  "mae_continuous": 0.8716,
+  "accuracy_round": 0.331,
+  "importance_gain_pct_top15": {
+   "Age": 8.5,
+   "desc_caps_ratio": 7.9,
+   "desc_avg_word_len": 7.8,
+   "desc_nonalpha_ratio": 7.8,
+   "Breed1": 7.6,
+   "desc_chars": 5.5,
+   "desc_unique_ratio": 5.5,
+   "desc_words": 4.2,
+   "PhotoAmt": 4.1,
+   "name_len": 3.8,
+   "State": 2.5,
+   "desc_sentences": 2.3,
+   "Breed2": 2.2,
+   "kw_cta_contact": 2.0,
+   "Color2": 2.0
+  }
+ },
+ "cv_target_encoding_63x800": {
+  "qwk_round": 0.3536,
+  "qwk_oof_threshold_tuned_optimistic": 0.4272,
+  "oof_thresholds": [
+   1.43,
+   2.0,
+   2.57,
+   3.03
+  ],
+  "mae_continuous": 0.8662,
+  "accuracy_round": 0.3322,
+  "importance_gain_pct_top15": {
+   "Age": 8.0,
+   "desc_caps_ratio": 6.9,
+   "desc_nonalpha_ratio": 6.8,
+   "breed1_te": 6.7,
+   "desc_avg_word_len": 6.5,
+   "desc_unique_ratio": 4.7,
+   "desc_chars": 4.5,
+   "PhotoAmt": 3.6,
+   "state_te": 3.5,
+   "desc_words": 3.4,
+   "name_len": 3.3,
+   "breed2_te": 2.9,
+   "Breed1": 2.8,
+   "color1_te": 2.8,
+   "breed1_freq_log": 2.7
+  }
+ },
+ "cv_te_47leaves_500rounds": {
+  "qwk_round": 0.3484,
+  "qwk_oof_threshold_tuned_optimistic": 0.4278,
+  "oof_thresholds": [
+   1.5,
+   2.08,
+   2.55,
+   2.9
+  ],
+  "mae_continuous": 0.8689,
+  "accuracy_round": 0.3237,
+  "importance_gain_pct_top15": {
+   "Age": 9.2,
+   "breed1_te": 7.3,
+   "desc_caps_ratio": 6.4,
+   "desc_nonalpha_ratio": 6.3,
+   "desc_avg_word_len": 6.0,
+   "desc_unique_ratio": 4.2,
+   "desc_chars": 4.1,
+   "PhotoAmt": 3.7,
+   "state_te": 3.5,
+   "breed1_freq_log": 3.2,
+   "Breed1": 3.2,
+   "desc_words": 3.2,
+   "breed2_te": 3.0,
+   "name_len": 3.0,
+   "color1_te": 2.6
+  }
+ },
+ "cv_te_47leaves_800rounds": {
+  "qwk_round": 0.3553,
+  "qwk_oof_threshold_tuned_optimistic": 0.4243,
+  "oof_thresholds": [
+   1.45,
+   2.08,
+   2.5,
+   3.0
+  ],
+  "mae_continuous": 0.8689,
+  "accuracy_round": 0.3309,
+  "importance_gain_pct_top15": {
+   "Age": 8.4,
+   "breed1_te": 6.8,
+   "desc_caps_ratio": 6.7,
+   "desc_nonalpha_ratio": 6.6,
+   "desc_avg_word_len": 6.4,
+   "desc_unique_ratio": 4.5,
+   "desc_chars": 4.4,
+   "PhotoAmt": 3.6,
+   "state_te": 3.4,
+   "desc_words": 3.3,
+   "name_len": 3.2,
+   "breed2_te": 3.0,
+   "Breed1": 3.0,
+   "breed1_freq_log": 2.9,
+   "color1_te": 2.7
+  }
+ },
+ "cv_te_63leaves_500rounds": {
+  "qwk_round": 0.3455,
+  "qwk_oof_threshold_tuned_optimistic": 0.4283,
+  "oof_thresholds": [
+   1.6,
+   2.07,
+   2.58,
+   2.93
+  ],
+  "mae_continuous": 0.8665,
+  "accuracy_round": 0.327,
+  "importance_gain_pct_top15": {
+   "Age": 8.6,
+   "breed1_te": 7.0,
+   "desc_caps_ratio": 6.6,
+   "desc_nonalpha_ratio": 6.6,
+   "desc_avg_word_len": 6.2,
+   "desc_unique_ratio": 4.5,
+   "desc_chars": 4.3,
+   "PhotoAmt": 3.7,
+   "state_te": 3.6,
+   "desc_words": 3.3,
+   "name_len": 3.1,
+   "Breed1": 3.0,
+   "breed2_te": 3.0,
+   "breed1_freq_log": 2.9,
+   "color1_te": 2.7
+  }
+ },
+ "cv_te_31leaves_500rounds": {
+  "qwk_round": 0.3382,
+  "qwk_oof_threshold_tuned_optimistic": 0.4314,
+  "oof_thresholds": [
+   1.51,
+   2.07,
+   2.52,
+   2.92
+  ],
+  "mae_continuous": 0.8693,
+  "accuracy_round": 0.3187,
+  "importance_gain_pct_top15": {
+   "Age": 10.3,
+   "breed1_te": 7.9,
+   "desc_caps_ratio": 6.0,
+   "desc_nonalpha_ratio": 5.9,
+   "desc_avg_word_len": 5.6,
+   "desc_chars": 3.8,
+   "desc_unique_ratio": 3.8,
+   "state_te": 3.8,
+   "PhotoAmt": 3.7,
+   "Breed1": 3.6,
+   "breed1_freq_log": 3.4,
+   "breed2_te": 3.1,
+   "desc_words": 2.9,
+   "name_len": 2.7,
+   "Quantity": 2.3
+  }
+ },
+ "holdout_honest_te": {
+  "runs": [
+   {
+    "seed": 42,
+    "thresholds_from_inner": [
+     1.42,
+     1.98,
+     2.53,
+     3.12
+    ],
+    "holdout_qwk_round": 0.3324,
+    "holdout_qwk_inner_thresholds": 0.3994,
+    "holdout_qwk_self_tuned_optimistic": 0.4019,
+    "holdout_mae_continuous": 0.8804
+   },
+   {
+    "seed": 1,
+    "thresholds_from_inner": [
+     0.95,
+     2.05,
+     2.52,
+     2.93
+    ],
+    "holdout_qwk_round": 0.3433,
+    "holdout_qwk_inner_thresholds": 0.3969,
+    "holdout_qwk_self_tuned_optimistic": 0.4061,
+    "holdout_mae_continuous": 0.8805
+   },
+   {
+    "seed": 7,
+    "thresholds_from_inner": [
+     1.18,
+     2.03,
+     2.45,
+     2.95
+    ],
+    "holdout_qwk_round": 0.3563,
+    "holdout_qwk_inner_thresholds": 0.4177,
+    "holdout_qwk_self_tuned_optimistic": 0.4249,
+    "holdout_mae_continuous": 0.865
+   },
+   {
+    "seed": 123,
+    "thresholds_from_inner": [
+     1.47,
+     2.05,
+     2.6,
+     3.1
+    ],
+    "holdout_qwk_round": 0.348,
+    "holdout_qwk_inner_thresholds": 0.4143,
+    "holdout_qwk_self_tuned_optimistic": 0.4224,
+    "holdout_mae_continuous": 0.8706
+   },
+   {
+    "seed": 2026,
+    "thresholds_from_inner": [
+     1.38,
+     2.1,
+     2.45,
+     2.92
+    ],
+    "holdout_qwk_round": 0.3541,
+    "holdout_qwk_inner_thresholds": 0.4234,
+    "holdout_qwk_self_tuned_optimistic": 0.4269,
+    "holdout_mae_continuous": 0.8693
+   }
+  ],
+  "aggregate": {
+   "holdout_qwk_round": {
+    "mean": 0.3468,
+    "std": 0.0085
+   },
+   "holdout_qwk_inner_thresholds": {
+    "mean": 0.4103,
+    "std": 0.0104
+   },
+   "holdout_qwk_self_tuned_optimistic": {
+    "mean": 0.4164,
+    "std": 0.0103
+   },
+   "holdout_mae_continuous": {
+    "mean": 0.8732,
+    "std": 0.0062
+   }
+  },
+  "method": "5x stratified 80/20; TE maps + thresholds from train part only (inner OOF)"
+ },
+ "final_thresholds_from_full_oof": {
+  "thresholds": [
+   1.43,
+   2.0,
+   2.57,
+   3.03
+  ],
+  "qwk_tuned_on_oof_optimistic": 0.4272
+ },
+ "onnx_final_te_63x800": {
+  "bytes": 3778952,
+  "kb": 3690.4,
+  "gzip_kb": 563.0,
+  "n_features": 68,
+  "n_trees": 800,
+  "parity_max_abs_diff": 2.891351992051483e-06,
+  "single_row_ms": 0.149,
+  "batch1000_ms": 52.31
+ },
+ "onnx_medium_te_47x500": {
+  "bytes": 1751194,
+  "kb": 1710.2,
+  "gzip_kb": 264.4,
+  "n_features": 68,
+  "n_trees": 500,
+  "parity_max_abs_diff": 3.0712356080542236e-06,
+  "single_row_ms": 0.017,
+  "batch1000_ms": 30.03
+ },
+ "web_meta_bytes": 30201
+}

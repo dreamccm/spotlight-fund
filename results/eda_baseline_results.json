@@ -1,0 +1,1045 @@
+{
+ "shape": {
+  "rows": 14993,
+  "raw_cols": 24
+ },
+ "target_counts": {
+  "0": 410,
+  "1": 3090,
+  "2": 4037,
+  "3": 3259,
+  "4": 4197
+ },
+ "target_pct": {
+  "0": 2.73,
+  "1": 20.61,
+  "2": 26.93,
+  "3": 21.74,
+  "4": 27.99
+ },
+ "missing": {
+  "Name": 1265,
+  "Description": 13
+ },
+ "type_counts": {
+  "1": 8132,
+  "2": 6861
+ },
+ "desc_empty": 13,
+ "name_missing_or_noname": 1320,
+ "photo_zero": 341,
+ "fee_zero": 12663,
+ "age_describe": {
+  "count": 14993.0,
+  "mean": 10.45,
+  "std": 18.16,
+  "min": 0.0,
+  "25%": 2.0,
+  "50%": 3.0,
+  "75%": 12.0,
+  "max": 255.0
+ },
+ "fee_describe": {
+  "count": 14993.0,
+  "mean": 21.26,
+  "std": 78.41,
+  "min": 0.0,
+  "25%": 0.0,
+  "50%": 0.0,
+  "75%": 0.0,
+  "max": 3000.0
+ },
+ "photo_describe": {
+  "count": 14993.0,
+  "mean": 3.89,
+  "std": 3.49,
+  "min": 0.0,
+  "25%": 2.0,
+  "50%": 3.0,
+  "75%": 5.0,
+  "max": 30.0
+ },
+ "desc_words_describe": {
+  "count": 14993.0,
+  "mean": 62.95,
+  "std": 69.3,
+  "min": 0.0,
+  "25%": 21.0,
+  "50%": 44.0,
+  "75%": 81.0,
+  "max": 1257.0
+ },
+ "unique_rescuers": 5595,
+ "breed_label_rows": 307,
+ "color_label_rows": 7,
+ "state_label_rows": 15,
+ "table_type": [
+  {
+   "Type": 1,
+   "n": 8132,
+   "mean_speed": 2.615,
+   "pct_fast_le1": 19.7,
+   "pct_never_4": 29.7
+  },
+  {
+   "Type": 2,
+   "n": 6861,
+   "mean_speed": 2.4,
+   "pct_fast_le1": 27.6,
+   "pct_never_4": 26.0
+  }
+ ],
+ "table_age_bin": [
+  {
+   "Age": "0-1m",
+   "n": 2483,
+   "mean_speed": 2.195,
+   "pct_fast_le1": 30.5,
+   "pct_never_4": 15.2
+  },
+  {
+   "Age": "2-3m",
+   "n": 5469,
+   "mean_speed": 2.335,
+   "pct_fast_le1": 26.2,
+   "pct_never_4": 19.9
+  },
+  {
+   "Age": "4-6m",
+   "n": 2262,
+   "mean_speed": 2.689,
+   "pct_fast_le1": 19.5,
+   "pct_never_4": 34.1
+  },
+  {
+   "Age": "7-12m",
+   "n": 1997,
+   "mean_speed": 2.867,
+   "pct_fast_le1": 15.7,
+   "pct_never_4": 42.6
+  },
+  {
+   "Age": "13-24m",
+   "n": 1241,
+   "mean_speed": 2.82,
+   "pct_fast_le1": 20.3,
+   "pct_never_4": 42.8
+  },
+  {
+   "Age": "25-60m",
+   "n": 1149,
+   "mean_speed": 2.726,
+   "pct_fast_le1": 21.2,
+   "pct_never_4": 38.9
+  },
+  {
+   "Age": "61m+",
+   "n": 392,
+   "mean_speed": 2.73,
+   "pct_fast_le1": 15.1,
+   "pct_never_4": 32.9
+  }
+ ],
+ "table_photo_bin": [
+  {
+   "PhotoAmt": "0",
+   "n": 341,
+   "mean_speed": 3.109,
+   "pct_fast_le1": 17.0,
+   "pct_never_4": 62.5
+  },
+  {
+   "PhotoAmt": "1",
+   "n": 3075,
+   "mean_speed": 2.601,
+   "pct_fast_le1": 22.4,
+   "pct_never_4": 32.8
+  },
+  {
+   "PhotoAmt": "2",
+   "n": 2518,
+   "mean_speed": 2.52,
+   "pct_fast_le1": 24.1,
+   "pct_never_4": 29.8
+  },
+  {
+   "PhotoAmt": "3",
+   "n": 2511,
+   "mean_speed": 2.486,
+   "pct_fast_le1": 25.3,
+   "pct_never_4": 28.8
+  },
+  {
+   "PhotoAmt": "4-5",
+   "n": 4028,
+   "mean_speed": 2.438,
+   "pct_fast_le1": 25.5,
+   "pct_never_4": 25.7
+  },
+  {
+   "PhotoAmt": "6+",
+   "n": 2520,
+   "mean_speed": 2.485,
+   "pct_fast_le1": 19.1,
+   "pct_never_4": 18.5
+  }
+ ],
+ "table_desc_words_bin": [
+  {
+   "desc_words": "0",
+   "n": 13,
+   "mean_speed": 2.692,
+   "pct_fast_le1": 15.4,
+   "pct_never_4": 38.5
+  },
+  {
+   "desc_words": "1-20",
+   "n": 3648,
+   "mean_speed": 2.567,
+   "pct_fast_le1": 23.3,
+   "pct_never_4": 31.5
+  },
+  {
+   "desc_words": "21-50",
+   "n": 4648,
+   "mean_speed": 2.523,
+   "pct_fast_le1": 22.7,
+   "pct_never_4": 28.2
+  },
+  {
+   "desc_words": "51-100",
+   "n": 4022,
+   "mean_speed": 2.487,
+   "pct_fast_le1": 24.0,
+   "pct_never_4": 26.4
+  },
+  {
+   "desc_words": "101-200",
+   "n": 2056,
+   "mean_speed": 2.451,
+   "pct_fast_le1": 25.0,
+   "pct_never_4": 25.0
+  },
+  {
+   "desc_words": "201+",
+   "n": 606,
+   "mean_speed": 2.568,
+   "pct_fast_le1": 19.0,
+   "pct_never_4": 25.1
+  }
+ ],
+ "table_fee_bin": [
+  {
+   "Fee": "0",
+   "n": 12663,
+   "mean_speed": 2.507,
+   "pct_fast_le1": 23.4,
+   "pct_never_4": 27.5
+  },
+  {
+   "Fee": "1-50",
+   "n": 954,
+   "mean_speed": 2.523,
+   "pct_fast_le1": 23.7,
+   "pct_never_4": 28.9
+  },
+  {
+   "Fee": "51-100",
+   "n": 516,
+   "mean_speed": 2.762,
+   "pct_fast_le1": 19.2,
+   "pct_never_4": 39.0
+  },
+  {
+   "Fee": "101-200",
+   "n": 437,
+   "mean_speed": 2.556,
+   "pct_fast_le1": 23.3,
+   "pct_never_4": 30.4
+  },
+  {
+   "Fee": "201-500",
+   "n": 379,
+   "mean_speed": 2.472,
+   "pct_fast_le1": 25.3,
+   "pct_never_4": 27.2
+  },
+  {
+   "Fee": "501+",
+   "n": 44,
+   "mean_speed": 2.295,
+   "pct_fast_le1": 20.5,
+   "pct_never_4": 18.2
+  }
+ ],
+ "table_has_name": [
+  {
+   "has_name": 0,
+   "n": 1320,
+   "mean_speed": 2.597,
+   "pct_fast_le1": 24.0,
+   "pct_never_4": 34.5
+  },
+  {
+   "has_name": 1,
+   "n": 13673,
+   "mean_speed": 2.509,
+   "pct_fast_le1": 23.3,
+   "pct_never_4": 27.4
+  }
+ ],
+ "table_is_mixed_breed": [
+  {
+   "is_mixed_breed": 0,
+   "n": 8342,
+   "mean_speed": 2.353,
+   "pct_fast_le1": 28.9,
+   "pct_never_4": 24.2
+  },
+  {
+   "is_mixed_breed": 1,
+   "n": 6651,
+   "mean_speed": 2.722,
+   "pct_fast_le1": 16.3,
+   "pct_never_4": 32.7
+  }
+ ],
+ "table_care_yes_count": [
+  {
+   "care_yes_count": 0,
+   "n": 6021,
+   "mean_speed": 2.425,
+   "pct_fast_le1": 26.9,
+   "pct_never_4": 26.5
+  },
+  {
+   "care_yes_count": 1,
+   "n": 2984,
+   "mean_speed": 2.377,
+   "pct_fast_le1": 25.9,
+   "pct_never_4": 22.3
+  },
+  {
+   "care_yes_count": 2,
+   "n": 3552,
+   "mean_speed": 2.515,
+   "pct_fast_le1": 21.9,
+   "pct_never_4": 26.0
+  },
+  {
+   "care_yes_count": 3,
+   "n": 2436,
+   "mean_speed": 2.915,
+   "pct_fast_le1": 13.5,
+   "pct_never_4": 41.5
+  }
+ ],
+ "table_vaccinated": [
+  {
+   "Vaccinated": 1,
+   "n": 5898,
+   "mean_speed": 2.67,
+   "pct_fast_le1": 18.8,
+   "pct_never_4": 32.1
+  },
+  {
+   "Vaccinated": 2,
+   "n": 7227,
+   "mean_speed": 2.362,
+   "pct_fast_le1": 27.4,
+   "pct_never_4": 23.1
+  },
+  {
+   "Vaccinated": 3,
+   "n": 1868,
+   "mean_speed": 2.629,
+   "pct_fast_le1": 21.7,
+   "pct_never_4": 33.7
+  }
+ ],
+ "table_dewormed": [
+  {
+   "Dewormed": 1,
+   "n": 8397,
+   "mean_speed": 2.563,
+   "pct_fast_le1": 21.2,
+   "pct_never_4": 28.1
+  },
+  {
+   "Dewormed": 2,
+   "n": 4815,
+   "mean_speed": 2.389,
+   "pct_fast_le1": 27.7,
+   "pct_never_4": 25.3
+  },
+  {
+   "Dewormed": 3,
+   "n": 1781,
+   "mean_speed": 2.643,
+   "pct_fast_le1": 21.8,
+   "pct_never_4": 34.7
+  }
+ ],
+ "table_sterilized": [
+  {
+   "Sterilized": 1,
+   "n": 3101,
+   "mean_speed": 2.902,
+   "pct_fast_le1": 14.0,
+   "pct_never_4": 41.6
+  },
+  {
+   "Sterilized": 2,
+   "n": 10077,
+   "mean_speed": 2.362,
+   "pct_fast_le1": 26.3,
+   "pct_never_4": 21.4
+  },
+  {
+   "Sterilized": 3,
+   "n": 1815,
+   "mean_speed": 2.716,
+   "pct_fast_le1": 23.0,
+   "pct_never_4": 41.3
+  }
+ ],
+ "table_health": [
+  {
+   "Health": 1,
+   "n": 14478,
+   "mean_speed": 2.51,
+   "pct_fast_le1": 23.4,
+   "pct_never_4": 27.7
+  },
+  {
+   "Health": 2,
+   "n": 481,
+   "mean_speed": 2.659,
+   "pct_fast_le1": 22.0,
+   "pct_never_4": 35.6
+  },
+  {
+   "Health": 3,
+   "n": 34,
+   "mean_speed": 3.029,
+   "pct_fast_le1": 8.8,
+   "pct_never_4": 41.2
+  }
+ ],
+ "table_maturity_size": [
+  {
+   "MaturitySize": 1,
+   "n": 3395,
+   "mean_speed": 2.358,
+   "pct_fast_le1": 29.7,
+   "pct_never_4": 25.4
+  },
+  {
+   "MaturitySize": 2,
+   "n": 10305,
+   "mean_speed": 2.577,
+   "pct_fast_le1": 20.7,
+   "pct_never_4": 28.9
+  },
+  {
+   "MaturitySize": 3,
+   "n": 1260,
+   "mean_speed": 2.459,
+   "pct_fast_le1": 27.5,
+   "pct_never_4": 28.6
+  },
+  {
+   "MaturitySize": 4,
+   "n": 33,
+   "mean_speed": 2.152,
+   "pct_fast_le1": 27.3,
+   "pct_never_4": 9.1
+  }
+ ],
+ "table_fur_length": [
+  {
+   "FurLength": 1,
+   "n": 8808,
+   "mean_speed": 2.585,
+   "pct_fast_le1": 20.9,
+   "pct_never_4": 29.5
+  },
+  {
+   "FurLength": 2,
+   "n": 5361,
+   "mean_speed": 2.47,
+   "pct_fast_le1": 25.1,
+   "pct_never_4": 27.2
+  },
+  {
+   "FurLength": 3,
+   "n": 824,
+   "mean_speed": 2.08,
+   "pct_fast_le1": 37.6,
+   "pct_never_4": 16.9
+  }
+ ],
+ "table_gender": [
+  {
+   "Gender": 1,
+   "n": 5536,
+   "mean_speed": 2.419,
+   "pct_fast_le1": 26.1,
+   "pct_never_4": 25.4
+  },
+  {
+   "Gender": 2,
+   "n": 7277,
+   "mean_speed": 2.57,
+   "pct_fast_le1": 21.6,
+   "pct_never_4": 29.2
+  },
+  {
+   "Gender": 3,
+   "n": 2180,
+   "mean_speed": 2.586,
+   "pct_fast_le1": 22.3,
+   "pct_never_4": 30.6
+  }
+ ],
+ "table_quantity_bin": [
+  {
+   "Quantity": "1",
+   "n": 11565,
+   "mean_speed": 2.485,
+   "pct_fast_le1": 24.0,
+   "pct_never_4": 26.6
+  },
+  {
+   "Quantity": "2",
+   "n": 1422,
+   "mean_speed": 2.565,
+   "pct_fast_le1": 22.9,
+   "pct_never_4": 30.1
+  },
+  {
+   "Quantity": "3-5",
+   "n": 1590,
+   "mean_speed": 2.624,
+   "pct_fast_le1": 21.8,
+   "pct_never_4": 33.6
+  },
+  {
+   "Quantity": "6+",
+   "n": 416,
+   "mean_speed": 2.81,
+   "pct_fast_le1": 14.2,
+   "pct_never_4": 37.3
+  }
+ ],
+ "table_has_video": [
+  {
+   "has_video": 0,
+   "n": 14419,
+   "mean_speed": 2.519,
+   "pct_fast_le1": 23.4,
+   "pct_never_4": 28.3
+  },
+  {
+   "has_video": 1,
+   "n": 574,
+   "mean_speed": 2.448,
+   "pct_fast_le1": 20.9,
+   "pct_never_4": 21.1
+  }
+ ],
+ "table_num_colors": [
+  {
+   "num_colors": 1,
+   "n": 4471,
+   "mean_speed": 2.557,
+   "pct_fast_le1": 23.1,
+   "pct_never_4": 30.1
+  },
+  {
+   "num_colors": 2,
+   "n": 6133,
+   "mean_speed": 2.493,
+   "pct_fast_le1": 23.3,
+   "pct_never_4": 26.3
+  },
+  {
+   "num_colors": 3,
+   "n": 4389,
+   "mean_speed": 2.508,
+   "pct_fast_le1": 23.6,
+   "pct_never_4": 28.3
+  }
+ ],
+ "table_breed1_top12": [
+  {
+   "breed1_top12": "307 Mixed Breed",
+   "n": 5927,
+   "mean_speed": 2.746,
+   "pct_fast_le1": 15.9,
+   "pct_never_4": 34.3
+  },
+  {
+   "breed1_top12": "266 Domestic Short Hair",
+   "n": 3634,
+   "mean_speed": 2.479,
+   "pct_fast_le1": 24.0,
+   "pct_never_4": 26.9
+  },
+  {
+   "breed1_top12": "265 Domestic Medium Hair",
+   "n": 1258,
+   "mean_speed": 2.339,
+   "pct_fast_le1": 30.1,
+   "pct_never_4": 24.8
+  },
+  {
+   "breed1_top12": "299 Tabby",
+   "n": 342,
+   "mean_speed": 2.421,
+   "pct_fast_le1": 26.9,
+   "pct_never_4": 26.6
+  },
+  {
+   "breed1_top12": "264 Domestic Long Hair",
+   "n": 296,
+   "mean_speed": 2.088,
+   "pct_fast_le1": 39.2,
+   "pct_never_4": 17.6
+  },
+  {
+   "breed1_top12": "292 Siamese",
+   "n": 264,
+   "mean_speed": 2.057,
+   "pct_fast_le1": 39.8,
+   "pct_never_4": 17.8
+  },
+  {
+   "breed1_top12": "285 Persian",
+   "n": 221,
+   "mean_speed": 1.95,
+   "pct_fast_le1": 43.9,
+   "pct_never_4": 15.4
+  },
+  {
+   "breed1_top12": "141 Labrador Retriever",
+   "n": 205,
+   "mean_speed": 2.346,
+   "pct_fast_le1": 24.9,
+   "pct_never_4": 16.6
+  },
+  {
+   "breed1_top12": "205 Shih Tzu",
+   "n": 190,
+   "mean_speed": 2.032,
+   "pct_fast_le1": 39.5,
+   "pct_never_4": 14.2
+  },
+  {
+   "breed1_top12": "179 Poodle",
+   "n": 167,
+   "mean_speed": 1.976,
+   "pct_fast_le1": 40.1,
+   "pct_never_4": 15.0
+  },
+  {
+   "breed1_top12": "218 Terrier",
+   "n": 162,
+   "mean_speed": 2.525,
+   "pct_fast_le1": 19.1,
+   "pct_never_4": 20.4
+  },
+  {
+   "breed1_top12": "109 Golden Retriever",
+   "n": 151,
+   "mean_speed": 2.073,
+   "pct_fast_le1": 35.8,
+   "pct_never_4": 13.9
+  }
+ ],
+ "table_state": [
+  {
+   "state": "Selangor",
+   "n": 8714,
+   "mean_speed": 2.452,
+   "pct_fast_le1": 24.4,
+   "pct_never_4": 24.7
+  },
+  {
+   "state": "Kuala Lumpur",
+   "n": 3845,
+   "mean_speed": 2.54,
+   "pct_fast_le1": 24.1,
+   "pct_never_4": 31.0
+  },
+  {
+   "state": "Pulau Pinang",
+   "n": 843,
+   "mean_speed": 2.782,
+   "pct_fast_le1": 15.4,
+   "pct_never_4": 35.6
+  },
+  {
+   "state": "Johor",
+   "n": 507,
+   "mean_speed": 2.41,
+   "pct_fast_le1": 26.8,
+   "pct_never_4": 26.0
+  },
+  {
+   "state": "Perak",
+   "n": 420,
+   "mean_speed": 2.821,
+   "pct_fast_le1": 12.1,
+   "pct_never_4": 33.6
+  },
+  {
+   "state": "Negeri Sembilan",
+   "n": 253,
+   "mean_speed": 2.846,
+   "pct_fast_le1": 15.8,
+   "pct_never_4": 42.7
+  },
+  {
+   "state": "Melaka",
+   "n": 137,
+   "mean_speed": 3.066,
+   "pct_fast_le1": 16.1,
+   "pct_never_4": 58.4
+  },
+  {
+   "state": "Kedah",
+   "n": 110,
+   "mean_speed": 2.682,
+   "pct_fast_le1": 15.5,
+   "pct_never_4": 32.7
+  },
+  {
+   "state": "Pahang",
+   "n": 85,
+   "mean_speed": 2.318,
+   "pct_fast_le1": 37.6,
+   "pct_never_4": 27.1
+  },
+  {
+   "state": "Terengganu",
+   "n": 26,
+   "mean_speed": 2.577,
+   "pct_fast_le1": 34.6,
+   "pct_never_4": 34.6
+  },
+  {
+   "state": "Sabah",
+   "n": 22,
+   "mean_speed": 2.545,
+   "pct_fast_le1": 31.8,
+   "pct_never_4": 36.4
+  },
+  {
+   "state": "Kelantan",
+   "n": 15,
+   "mean_speed": 2.4,
+   "pct_fast_le1": 33.3,
+   "pct_never_4": 40.0
+  },
+  {
+   "state": "Sarawak",
+   "n": 13,
+   "mean_speed": 3.308,
+   "pct_fast_le1": 15.4,
+   "pct_never_4": 69.2
+  },
+  {
+   "state": "Labuan",
+   "n": 3,
+   "mean_speed": 3.0,
+   "pct_fast_le1": 0.0,
+   "pct_never_4": 33.3
+  }
+ ],
+ "table_color1": [
+  {
+   "color1": "Black",
+   "n": 7427,
+   "mean_speed": 2.534,
+   "pct_fast_le1": 22.5,
+   "pct_never_4": 28.1
+  },
+  {
+   "color1": "Brown",
+   "n": 3750,
+   "mean_speed": 2.584,
+   "pct_fast_le1": 21.5,
+   "pct_never_4": 30.2
+  },
+  {
+   "color1": "Golden",
+   "n": 947,
+   "mean_speed": 2.413,
+   "pct_fast_le1": 25.3,
+   "pct_never_4": 25.1
+  },
+  {
+   "color1": "Yellow",
+   "n": 634,
+   "mean_speed": 2.569,
+   "pct_fast_le1": 24.1,
+   "pct_never_4": 30.1
+  },
+  {
+   "color1": "Cream",
+   "n": 884,
+   "mean_speed": 2.352,
+   "pct_fast_le1": 28.7,
+   "pct_never_4": 23.4
+  },
+  {
+   "color1": "Gray",
+   "n": 684,
+   "mean_speed": 2.382,
+   "pct_fast_le1": 27.0,
+   "pct_never_4": 25.0
+  },
+  {
+   "color1": "White",
+   "n": 667,
+   "mean_speed": 2.397,
+   "pct_fast_le1": 28.3,
+   "pct_never_4": 25.6
+  }
+ ],
+ "table_care_by_age": [
+  {
+   "age_bin_tmp": "0-3m",
+   "care_yes_count": 0,
+   "n": 4138,
+   "mean_speed": 2.271
+  },
+  {
+   "age_bin_tmp": "0-3m",
+   "care_yes_count": 1,
+   "n": 1986,
+   "mean_speed": 2.213
+  },
+  {
+   "age_bin_tmp": "0-3m",
+   "care_yes_count": 2,
+   "n": 1647,
+   "mean_speed": 2.383
+  },
+  {
+   "age_bin_tmp": "0-3m",
+   "care_yes_count": 3,
+   "n": 181,
+   "mean_speed": 2.768
+  },
+  {
+   "age_bin_tmp": "4-12m",
+   "care_yes_count": 0,
+   "n": 1313,
+   "mean_speed": 2.752
+  },
+  {
+   "age_bin_tmp": "4-12m",
+   "care_yes_count": 1,
+   "n": 684,
+   "mean_speed": 2.684
+  },
+  {
+   "age_bin_tmp": "4-12m",
+   "care_yes_count": 2,
+   "n": 1202,
+   "mean_speed": 2.667
+  },
+  {
+   "age_bin_tmp": "4-12m",
+   "care_yes_count": 3,
+   "n": 1060,
+   "mean_speed": 2.975
+  },
+  {
+   "age_bin_tmp": "13m+",
+   "care_yes_count": 0,
+   "n": 570,
+   "mean_speed": 2.788
+  },
+  {
+   "age_bin_tmp": "13m+",
+   "care_yes_count": 1,
+   "n": 314,
+   "mean_speed": 2.742
+  },
+  {
+   "age_bin_tmp": "13m+",
+   "care_yes_count": 2,
+   "n": 703,
+   "mean_speed": 2.566
+  },
+  {
+   "age_bin_tmp": "13m+",
+   "care_yes_count": 3,
+   "n": 1195,
+   "mean_speed": 2.885
+  }
+ ],
+ "spearman_with_speed": {
+  "Age": 0.21,
+  "PhotoAmt": -0.062,
+  "VideoAmt": -0.011,
+  "Fee": 0.018,
+  "Quantity": 0.053,
+  "desc_words": -0.027,
+  "desc_chars": -0.029,
+  "care_yes_count": 0.118,
+  "num_colors": -0.015,
+  "MaturitySize": 0.05,
+  "FurLength": -0.08,
+  "Health": 0.028
+ },
+ "model": {
+  "features": [
+   "Type",
+   "Age",
+   "age_log1p",
+   "Breed1",
+   "Breed2",
+   "Gender",
+   "Color1",
+   "Color2",
+   "Color3",
+   "MaturitySize",
+   "FurLength",
+   "Vaccinated",
+   "Dewormed",
+   "Sterilized",
+   "Health",
+   "Quantity",
+   "Fee",
+   "fee_log1p",
+   "fee_is_zero",
+   "State",
+   "VideoAmt",
+   "PhotoAmt",
+   "has_photo",
+   "has_video",
+   "desc_chars",
+   "desc_words",
+   "has_desc",
+   "has_name",
+   "name_len",
+   "num_colors",
+   "is_mixed_breed",
+   "has_breed2",
+   "care_yes_count"
+  ],
+  "cv": "5-fold stratified, seed 42",
+  "qwk_round": 0.3354,
+  "qwk_oof_threshold_tuned": 0.3995,
+  "oof_thresholds": [
+   1.15,
+   2.1,
+   2.6,
+   3.05
+  ],
+  "mae_round": 0.8579,
+  "mae_continuous": 0.8834,
+  "accuracy_round": 0.3253,
+  "majority_class": 4,
+  "majority_accuracy": 0.2799,
+  "majority_qwk": 0.0,
+  "pred_dist_round": {
+   "0": 12,
+   "1": 838,
+   "2": 6783,
+   "3": 6288,
+   "4": 1072
+  }
+ },
+ "feature_importance_gain_pct": {
+  "desc_chars": 12.85,
+  "Age": 12.12,
+  "desc_words": 11.77,
+  "Breed1": 9.28,
+  "name_len": 7.62,
+  "PhotoAmt": 6.67,
+  "Gender": 2.96,
+  "Sterilized": 2.93,
+  "Color2": 2.83,
+  "State": 2.76,
+  "Quantity": 2.72,
+  "MaturitySize": 2.64,
+  "Color1": 2.54,
+  "FurLength": 2.41,
+  "Breed2": 2.34,
+  "care_yes_count": 2.16,
+  "Vaccinated": 2.09,
+  "Dewormed": 2.05,
+  "Fee": 1.83,
+  "age_log1p": 1.59,
+  "is_mixed_breed": 1.41,
+  "num_colors": 1.22,
+  "Type": 0.82,
+  "Color3": 0.74,
+  "has_breed2": 0.62,
+  "fee_log1p": 0.37,
+  "Health": 0.28,
+  "has_name": 0.19,
+  "VideoAmt": 0.1,
+  "has_photo": 0.07,
+  "fee_is_zero": 0.02,
+  "has_video": 0.01,
+  "has_desc": 0.0
+ },
+ "counterfactuals": [
+  {
+   "intervention": "PhotoAmt 0-1 -> 5 photos",
+   "n_affected": 3416,
+   "mean_pred_speed_change_affected": -0.1943
+  },
+  {
+   "intervention": "PhotoAmt 2-3 -> 6 photos",
+   "n_affected": 5029,
+   "mean_pred_speed_change_affected": -0.0073
+  },
+  {
+   "intervention": "Description <21 words -> 100 words",
+   "n_affected": 3661,
+   "mean_pred_speed_change_affected": -0.0722
+  },
+  {
+   "intervention": "No name -> has name",
+   "n_affected": 1320,
+   "mean_pred_speed_change_affected": -0.0668
+  },
+  {
+   "intervention": "Fee >0 -> 0 (free)",
+   "n_affected": 2330,
+   "mean_pred_speed_change_affected": -0.2148
+  },
+  {
+   "intervention": "Vaccinated NotSure/No -> Yes",
+   "n_affected": 9095,
+   "mean_pred_speed_change_affected": 0.0953
+  },
+  {
+   "intervention": "Sterilized NotSure/No -> Yes (age>=4m)",
+   "n_affected": 4219,
+   "mean_pred_speed_change_affected": 0.0953
+  },
+  {
+   "intervention": "Add video (VideoAmt 0 -> 1)",
+   "n_affected": 14419,
+   "mean_pred_speed_change_affected": -0.0724
+  },
+  {
+   "intervention": "All profile fixes combined (photo>=5, desc>=100w, name, care all Yes)",
+   "n_affected": 14993,
+   "mean_pred_speed_change_affected": 0.3077
+  },
+  {
+   "intervention": "Profile fixes only (photo>=5, desc>=100w, name; care untouched)",
+   "n_affected": 14993,
+   "mean_pred_speed_change_affected": -0.0373
+  }
+ ]
+}

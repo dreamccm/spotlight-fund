@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spotlight Fund — Profile Coach &amp; Fundraiser Generator</title>
+<meta name="description" content="AI profile diagnosis for shelter pets: predict adoption speed in your browser, fix the profile, and auto-generate a fundraising page.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <div class="badge">🐾 PetFinder.my AI Fur Good</div>
+    <h1>Spotlight Fund</h1>
+    <p class="tagline">Some pets just need a little more light. Diagnose a shelter profile with on-device AI,
+    fix what holds it back, and turn the wait into a fundraising page — in about a minute.</p>
+    <div class="hero-stats">
+      <div><strong>14,993</strong><span>real pet profiles trained on</span></div>
+      <div><strong>~$0</strong><span>running cost — AI runs in your browser</span></div>
+      <div><strong>QWK 0.41</strong><span>honest holdout accuracy</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ============ 1. presets ============ -->
+  <section class="card" id="presets">
+    <h2>1 · Try a sample pet</h2>
+    <p class="hint">Or fill in your own profile below. Everything runs locally — no data leaves this page.</p>
+    <div class="preset-row" id="presetRow"></div>
+  </section>
+
+  <!-- ============ 2. profile form ============ -->
+  <section class="card" id="profile">
+    <h2>2 · Pet profile</h2>
+    <form id="profileForm" autocomplete="off">
+      <div class="grid">
+        <label>Name <input id="f_name" type="text" placeholder="e.g. Brownie (leave empty if none)"></label>
+        <label>Type
+          <select id="f_type"><option value="1">Dog</option><option value="2">Cat</option></select></label>
+        <label>Age (months) <input id="f_age" type="number" min="0" max="300" value="9"></label>
+        <label>Gender
+          <select id="f_gender"><option value="1">Male</option><option value="2">Female</option><option value="3">Mixed group</option></select></label>
+        <label>Main breed <select id="f_breed1"></select></label>
+        <label>Second breed (optional) <select id="f_breed2"></select></label>
+        <label>Main colour <select id="f_color1"></select></label>
+        <label>Second colour <select id="f_color2"></select></label>
+        <label>Third colour <select id="f_color3"></select></label>
+        <label>Adult size
+          <select id="f_size"><option value="1">Small</option><option value="2" selected>Medium</option><option value="3">Large</option><option value="4">Extra large</option></select></label>
+        <label>Fur length
+          <select id="f_fur"><option value="1">Short</option><option value="2">Medium</option><option value="3">Long</option></select></label>
+        <label>Health
+          <select id="f_health"><option value="1">Healthy</option><option value="2">Minor injury</option><option value="3">Serious injury</option></select></label>
+        <label>Vaccinated
+          <select id="f_vacc"><option value="1">Yes</option><option value="2">No</option><option value="3">Not sure</option></select></label>
+        <label>Dewormed
+          <select id="f_deworm"><option value="1">Yes</option><option value="2">No</option><option value="3">Not sure</option></select></label>
+        <label>Sterilised
+          <select id="f_ster"><option value="1">Yes</option><option value="2">No</option><option value="3">Not sure</option></select></label>
+        <label>Quantity in listing <input id="f_qty" type="number" min="1" max="20" value="1"></label>
+        <label>Adoption fee (RM) <input id="f_fee" type="number" min="0" max="5000" value="0"></label>
+        <label>State <select id="f_state"></select></label>
+        <label>Photos on profile <input id="f_photos" type="number" min="0" max="30" value="1"></label>
+        <label>Videos on profile <input id="f_videos" type="number" min="0" max="10" value="0"></label>
+      </div>
+      <label class="wide">Description <span class="wordcount" id="wordCount"></span>
+        <textarea id="f_desc" rows="5" placeholder="Tell their story: age, personality, training, food, living situation, how to contact you…"></textarea></label>
+      <button type="submit" class="primary" id="diagnoseBtn">🔦 Diagnose profile</button>
+      <span class="model-status" id="modelStatus">Loading AI model…</span>
+    </form>
+  </section>
+
+  <!-- ============ 3. results ============ -->
+  <section class="card hidden" id="results">
+    <h2>3 · Diagnosis</h2>
+    <div class="result-head">
+      <div class="gauge-wrap">
+        <div class="gauge" id="gauge"><span id="gaugeNum">–</span></div>
+        <div class="gauge-label">Spotlight need</div>
+      </div>
+      <div class="result-text">
+        <h3 id="resultTitle">–</h3>
+        <p id="resultSummary">–</p>
+        <p class="fineprint">Prediction from a LightGBM model trained on 14,993 historical PetFinder.my profiles,
+        running entirely in your browser (ONNX). It estimates how similar profiles performed — it is not a
+        guarantee, and suggested improvements show <em>predicted</em> change, not proven cause and effect.</p>
+      </div>
+    </div>
+    <h3 class="sub">What could help most</h3>
+    <div class="fix-grid" id="fixGrid"></div>
+    <h3 class="sub">Profile checklist (evidence-based)</h3>
+    <ul class="checklist" id="checklist"></ul>
+  </section>
+
+  <!-- ============ 4. photo checker ============ -->
+  <section class="card" id="photo">
+    <h2>4 · Photo checker</h2>
+    <p class="hint">Upload a profile photo — brightness and sharpness are measured on your device with canvas.
+    The checklist comes from 9,912 rated photos (Pawpularity): composition flags alone could not predict a
+    photo's score (R² ≈ 0), so we use them as guidance, never as a score.</p>
+    <div class="photo-row">
+      <div>
+        <input type="file" id="photoInput" accept="image/*">
+        <canvas id="photoCanvas" width="256" height="256" class="hidden"></canvas>
+        <img id="photoPreview" alt="Uploaded pet photo preview" class="hidden">
+      </div>
+      <div id="photoReport">
+        <ul class="checklist" id="photoChecklist">
+          <li>📸 Aim for <strong>4–5 photos</strong>: profiles with no photo stayed unadopted 100+ days 62.5% of the time, vs 25.7% with 4–5 photos.</li>
+          <li>🔍 Avoid blur: blurry photos averaged <strong>−1.9 points</strong> in photo ratings.</li>
+          <li>🐶 Show the face clearly: face-visible photos averaged <strong>+0.6 points</strong>.</li>
+          <li>🎀 A cute accessory (+1.1) or a group shot (+1.0) can help — small, real signals.</li>
+        </ul>
+        <div id="photoMetrics"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. fundraiser ============ -->
+  <section class="card hidden" id="fundraiser">
+    <h2>5 · Auto-generated fundraiser</h2>
+    <p class="hint">Generated from the diagnosis. In production the donate button links to the shelter's own
+    payment page, so money goes directly to the shelter — Spotlight Fund never holds funds.</p>
+    <article class="fund-card" id="fundCard"></article>
+    <div class="share-row">
+      <button class="secondary" id="copyShareBtn">📋 Copy share text</button>
+      <button class="secondary" id="copyLinkBtn">🔗 Copy page link</button>
+      <span id="copyMsg" class="copy-msg"></span>
+    </div>
+    <label class="wide">Share text
+      <textarea id="shareText" rows="3" readonly></textarea></label>
+  </section>
+
+  <!-- ============ 6. cheer / bot filter ============ -->
+  <section class="card" id="cheer">
+    <h2>6 · Cheer wall <span class="tag">C-lite demo</span></h2>
+    <p class="hint">Verified cheers can unlock sponsor matching. This demo shows the first line of defence
+    that runs in the browser: rate limiting, a honeypot field, and behaviour signals. Production adds
+    server-side verification before any sponsor money moves.</p>
+    <div class="cheer-row">
+      <button class="primary" id="cheerBtn">💛 Cheer for this pet</button>
+      <div class="cheer-count"><strong id="cheerCount">0</strong> verified cheers</div>
+      <!-- honeypot: humans never see or fill this -->
+      <input type="text" id="hp_field" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+    </div>
+    <div id="botReport" class="bot-report"></div>
+  </section>
+
+  <footer>
+    <p>Spotlight Fund — built for the PetFinder.my AI Fur Good hackathon. Demo only: no real payments are
+    processed. Model trained on historical competition data; predictions are estimates, not promises.
+    Every pet deserves a spotlight. 🐾</p>
+  </footer>
+</section>
+</main>
+<div id="toast" class="toast hidden"></div>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
