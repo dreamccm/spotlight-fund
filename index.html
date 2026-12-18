@@ -3,22 +3,32 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Spotlight Fund — Profile Coach &amp; Fundraiser Generator</title>
-<meta name="description" content="AI profile diagnosis for shelter pets: predict adoption speed in your browser, fix the profile, and auto-generate a fundraising page.">
-<link rel="stylesheet" href="styles.css">
+<title>Spotlight Fund — Help a waiting pet get seen</title>
+<meta name="description" content="For Malaysian rescuers: check a pet profile, see what to fix, and make a shareable fundraiser page in one minute. Free, no sign-up, works on your phone.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Spotlight Fund — Help a waiting pet get seen">
+<meta property="og:description" content="Check a rescue pet's profile, fix what holds it back, and share a fundraiser page. Free · No sign-up · Malaysia first.">
+<meta property="og:url" content="https://dreamccm.github.io/spotlight-fund/">
+<meta property="og:image" content="https://dreamccm.github.io/spotlight-fund/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 <header class="hero">
   <div class="hero-inner">
-    <div class="badge">🐾 PetFinder.my AI Fur Good</div>
+    <div class="badge">🐾 For Malaysian rescuers</div>
     <h1>Spotlight Fund</h1>
-    <p class="tagline">Some pets just need a little more light. Diagnose a shelter profile with on-device AI,
-    fix what holds it back, and turn the wait into a fundraising page — in about a minute.</p>
-    <div class="hero-stats">
-      <div><strong>14,993</strong><span>real pet profiles trained on</span></div>
-      <div><strong>~$0</strong><span>running cost — AI runs in your browser</span></div>
-      <div><strong>QWK 0.41</strong><span>honest holdout accuracy</span></div>
+    <p class="tagline">Help a waiting pet get seen — and turn the wait into support.</p>
+    <p class="hero-sub">Free · No sign-up · Works on your phone<br>
+      <span lang="ms">Percuma · Tanpa daftar · Guna telefon sahaja</span></p>
+    <div class="hero-cta-row">
+      <button class="hero-cta" id="heroTryBtn" type="button">▶ Try Brownie — 10 seconds</button>
+      <div class="preview-card" aria-label="Example result preview">
+        <span class="preview-emoji" aria-hidden="true">🐕</span>
+        <span><strong>Brownie · 95/100</strong><br>Needs spotlight most · Goal RM340</span>
+      </div>
     </div>
+    <p class="model-status" id="modelStatus" role="status" aria-live="polite">Step 1 of 3: loading pet data…</p>
   </div>
 </header>
 
@@ -26,136 +36,160 @@
   <!-- ============ 1. presets ============ -->
   <section class="card" id="presets">
     <h2>1 · Try a sample pet</h2>
-    <p class="hint">Or fill in your own profile below. Everything runs locally — no data leaves this page.</p>
+    <p class="hint">Tap a pet to see the result. Or fill in your own pet below. Your details stay on this phone.</p>
     <div class="preset-row" id="presetRow"></div>
   </section>
 
   <!-- ============ 2. profile form ============ -->
   <section class="card" id="profile">
-    <h2>2 · Pet profile</h2>
+    <h2>2 · Your pet</h2>
     <form id="profileForm" autocomplete="off">
       <div class="grid">
-        <label>Name <input id="f_name" type="text" placeholder="e.g. Brownie (leave empty if none)"></label>
-        <label>Type
-          <select id="f_type"><option value="1">Dog</option><option value="2">Cat</option></select></label>
-        <label>Age (months) <input id="f_age" type="number" min="0" max="300" value="9"></label>
+        <label>Name <input id="f_name" type="text" placeholder="e.g. Brownie"></label>
+        <label>Dog or cat?
+          <select id="f_type"><option value="1">🐕 Dog</option><option value="2">🐱 Cat</option></select></label>
+        <label>Age (months) <input id="f_age" type="number" inputmode="numeric" min="0" max="300" value="9"></label>
         <label>Gender
           <select id="f_gender"><option value="1">Male</option><option value="2">Female</option><option value="3">Mixed group</option></select></label>
-        <label>Main breed <select id="f_breed1"></select></label>
-        <label>Second breed (optional) <select id="f_breed2"></select></label>
-        <label>Main colour <select id="f_color1"></select></label>
-        <label>Second colour <select id="f_color2"></select></label>
-        <label>Third colour <select id="f_color3"></select></label>
-        <label>Adult size
-          <select id="f_size"><option value="1">Small</option><option value="2" selected>Medium</option><option value="3">Large</option><option value="4">Extra large</option></select></label>
-        <label>Fur length
-          <select id="f_fur"><option value="1">Short</option><option value="2">Medium</option><option value="3">Long</option></select></label>
-        <label>Health
-          <select id="f_health"><option value="1">Healthy</option><option value="2">Minor injury</option><option value="3">Serious injury</option></select></label>
-        <label>Vaccinated
-          <select id="f_vacc"><option value="1">Yes</option><option value="2">No</option><option value="3">Not sure</option></select></label>
-        <label>Dewormed
-          <select id="f_deworm"><option value="1">Yes</option><option value="2">No</option><option value="3">Not sure</option></select></label>
-        <label>Sterilised
-          <select id="f_ster"><option value="1">Yes</option><option value="2">No</option><option value="3">Not sure</option></select></label>
-        <label>Quantity in listing <input id="f_qty" type="number" min="1" max="20" value="1"></label>
-        <label>Adoption fee (RM) <input id="f_fee" type="number" min="0" max="5000" value="0"></label>
         <label>State <select id="f_state"></select></label>
-        <label>Photos on profile <input id="f_photos" type="number" min="0" max="30" value="1"></label>
-        <label>Videos on profile <input id="f_videos" type="number" min="0" max="10" value="0"></label>
+        <label>Photos on profile <input id="f_photos" type="number" inputmode="numeric" min="0" max="30" value="1"></label>
+        <label>Adoption fee (RM) <input id="f_fee" type="number" inputmode="numeric" min="0" max="5000" value="0"></label>
       </div>
-      <label class="wide">Description <span class="wordcount" id="wordCount"></span>
-        <textarea id="f_desc" rows="5" placeholder="Tell their story: age, personality, training, food, living situation, how to contact you…"></textarea></label>
-      <button type="submit" class="primary" id="diagnoseBtn">🔦 Diagnose profile</button>
-      <span class="model-status" id="modelStatus">Loading AI model…</span>
+      <label class="wide">About this pet <span class="wordcount" id="wordCount"></span>
+        <textarea id="f_desc" rows="5" placeholder="Tell their story: age, personality, training, food, home, how to contact you…"></textarea></label>
+
+      <details class="more-details">
+        <summary>More details (optional) — breed, colour, health…</summary>
+        <div class="grid">
+          <label>Main breed <select id="f_breed1"></select></label>
+          <label>Second breed (optional) <select id="f_breed2"></select></label>
+          <label>Main colour <select id="f_color1"></select></label>
+          <label>Second colour <select id="f_color2"></select></label>
+          <label>Third colour <select id="f_color3"></select></label>
+          <label>Expected adult size
+            <select id="f_size"><option value="1">Small</option><option value="2" selected>Medium</option><option value="3">Large</option><option value="4">Extra large</option></select></label>
+          <label>Fur length
+            <select id="f_fur"><option value="1">Short</option><option value="2">Medium</option><option value="3">Long</option></select></label>
+          <label>Health
+            <select id="f_health"><option value="1">Healthy</option><option value="2">Minor injury</option><option value="3">Serious injury</option></select></label>
+          <label>Vaccinated?
+            <select id="f_vacc"><option value="1">Yes</option><option value="2">No</option><option value="3">Not sure</option></select></label>
+          <label>Deworming done?
+            <select id="f_deworm"><option value="1">Yes</option><option value="2">No</option><option value="3">Not sure</option></select></label>
+          <label>Neutered / spayed? <span lang="ms">(mandul)</span>
+            <select id="f_ster"><option value="1">Yes</option><option value="2">No</option><option value="3">Not sure</option></select></label>
+          <label>How many pets in this listing? <input id="f_qty" type="number" inputmode="numeric" min="1" max="20" value="1"></label>
+          <label>Videos on profile <input id="f_videos" type="number" inputmode="numeric" min="0" max="10" value="0"></label>
+        </div>
+      </details>
+
+      <button type="submit" class="primary" id="diagnoseBtn" disabled>🔦 Check profile / <span lang="ms">Semak profil</span></button>
+      <p class="fineprint">Based on 14,993 past Malaysian pet profiles. This is an estimate, not a promise.</p>
     </form>
   </section>
 
   <!-- ============ 3. results ============ -->
   <section class="card hidden" id="results">
-    <h2>3 · Diagnosis</h2>
+    <h2>3 · Result</h2>
     <div class="result-head">
       <div class="gauge-wrap">
-        <div class="gauge" id="gauge"><span id="gaugeNum">–</span></div>
-        <div class="gauge-label">Spotlight need</div>
+        <div class="gauge" id="gauge" role="img" aria-label="Spotlight score"><span id="gaugeNum">–</span></div>
+        <div class="gauge-label">Higher = needs more help to be seen</div>
       </div>
       <div class="result-text">
         <h3 id="resultTitle">–</h3>
         <p id="resultSummary">–</p>
-        <p class="fineprint">Prediction from a LightGBM model trained on 14,993 historical PetFinder.my profiles,
-        running entirely in your browser (ONNX). It estimates how similar profiles performed — it is not a
-        guarantee, and suggested improvements show <em>predicted</em> change, not proven cause and effect.</p>
       </div>
     </div>
-    <h3 class="sub">What could help most</h3>
+    <h3 class="sub">What could help most / <span lang="ms">Apa yang boleh membantu</span></h3>
     <div class="fix-grid" id="fixGrid"></div>
-    <h3 class="sub">Profile checklist (evidence-based)</h3>
+    <h3 class="sub">Quick checklist</h3>
     <ul class="checklist" id="checklist"></ul>
   </section>
 
-  <!-- ============ 4. photo checker ============ -->
+  <!-- ============ 4. fundraiser ============ -->
+  <section class="card hidden" id="fundraiser">
+    <h2>4 · Fundraiser page / <span lang="ms">Halaman sumbangan</span></h2>
+    <p class="hint">Made for you from the result above. Share it so people can help with food, care and the adoption fee.</p>
+    <article class="fund-card" id="fundCard"></article>
+    <div class="share-row">
+      <a class="share-btn whatsapp" id="whatsBtn" href="#" target="_blank" rel="noopener">💬 Share on WhatsApp / <span lang="ms">Kongsi</span></a>
+      <a class="share-btn facebook" id="fbBtn" href="#" target="_blank" rel="noopener">Share on Facebook</a>
+      <button class="secondary" id="copyShareBtn" type="button">📋 Copy text</button>
+      <button class="secondary" id="copyLinkBtn" type="button">🔗 Copy link</button>
+      <span id="copyMsg" class="copy-msg" role="status" aria-live="polite"></span>
+    </div>
+    <label class="wide">Share text
+      <textarea id="shareText" rows="3" readonly></textarea></label>
+  </section>
+
+  <!-- ============ 5. photo checker ============ -->
   <section class="card" id="photo">
-    <h2>4 · Photo checker</h2>
-    <p class="hint">Upload a profile photo — brightness and sharpness are measured on your device with canvas.
-    The checklist comes from 9,912 rated photos (Pawpularity): composition flags alone could not predict a
-    photo's score (R² ≈ 0), so we use them as guidance, never as a score.</p>
+    <h2>5 · Photo check</h2>
+    <p class="hint">Add a photo to check if it is bright and clear. The photo stays on your phone,
+    and it will also appear on the fundraiser card above.</p>
     <div class="photo-row">
       <div>
-        <input type="file" id="photoInput" accept="image/*">
+        <label class="upload-btn" for="photoInput">📸 Choose a photo</label>
+        <input type="file" id="photoInput" accept="image/*" class="visually-hidden">
         <canvas id="photoCanvas" width="256" height="256" class="hidden"></canvas>
-        <img id="photoPreview" alt="Uploaded pet photo preview" class="hidden">
+        <img id="photoPreview" alt="Your pet photo" class="hidden">
       </div>
       <div id="photoReport">
         <ul class="checklist" id="photoChecklist">
-          <li>📸 Aim for <strong>4–5 photos</strong>: profiles with no photo stayed unadopted 100+ days 62.5% of the time, vs 25.7% with 4–5 photos.</li>
-          <li>🔍 Avoid blur: blurry photos averaged <strong>−1.9 points</strong> in photo ratings.</li>
-          <li>🐶 Show the face clearly: face-visible photos averaged <strong>+0.6 points</strong>.</li>
-          <li>🎀 A cute accessory (+1.1) or a group shot (+1.0) can help — small, real signals.</li>
+          <li>📸 Aim for <strong>4–5 photos</strong>. Pets with no photo waited much longer.</li>
+          <li>🔍 Avoid blur. Take photos in daylight and tap to focus.</li>
+          <li>🐶 Show the face clearly.</li>
+          <li>🎀 A cute accessory or a group photo can help a little.</li>
         </ul>
         <div id="photoMetrics"></div>
       </div>
     </div>
   </section>
 
-  <!-- ============ 5. fundraiser ============ -->
-  <section class="card hidden" id="fundraiser">
-    <h2>5 · Auto-generated fundraiser</h2>
-    <p class="hint">Generated from the diagnosis. In production the donate button links to the shelter's own
-    payment page, so money goes directly to the shelter — Spotlight Fund never holds funds.</p>
-    <article class="fund-card" id="fundCard"></article>
-    <div class="share-row">
-      <button class="secondary" id="copyShareBtn">📋 Copy share text</button>
-      <button class="secondary" id="copyLinkBtn">🔗 Copy page link</button>
-      <span id="copyMsg" class="copy-msg"></span>
-    </div>
-    <label class="wide">Share text
-      <textarea id="shareText" rows="3" readonly></textarea></label>
-  </section>
-
-  <!-- ============ 6. cheer / bot filter ============ -->
+  <!-- ============ 6. cheer ============ -->
   <section class="card" id="cheer">
-    <h2>6 · Cheer wall <span class="tag">C-lite demo</span></h2>
-    <p class="hint">Verified cheers can unlock sponsor matching. This demo shows the first line of defence
-    that runs in the browser: rate limiting, a honeypot field, and behaviour signals. Production adds
-    server-side verification before any sponsor money moves.</p>
+    <h2>6 · Cheer wall</h2>
+    <p class="hint">Cheers show sponsors which pets people care about. Real cheers can unlock sponsor matching.</p>
     <div class="cheer-row">
-      <button class="primary" id="cheerBtn">💛 Cheer for this pet</button>
-      <div class="cheer-count"><strong id="cheerCount">0</strong> verified cheers</div>
-      <!-- honeypot: humans never see or fill this -->
+      <button class="primary" id="cheerBtn" type="button">💛 Cheer for this pet</button>
+      <div class="cheer-count"><strong id="cheerCount">0</strong> cheers</div>
       <input type="text" id="hp_field" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
     </div>
     <div id="botReport" class="bot-report"></div>
   </section>
 
+  <!-- ============ technical details ============ -->
+  <section class="card">
+    <details class="tech-details">
+      <summary>How it works / technical details (for judges)</summary>
+      <ul class="checklist">
+        <li><strong>Model:</strong> LightGBM regression on adoption-speed class, exported to ONNX and run
+          100% in the browser (ONNX Runtime Web, WASM). No server inference, ~$0 running cost.</li>
+        <li><strong>Validation:</strong> honest holdout QWK 0.41 (quadratic weighted kappa, a ranking-accuracy
+          measure), repeated 80/20 splits, thresholds tuned only on inner folds.</li>
+        <li><strong>Data:</strong> 14,993 historical PetFinder.my profiles (2018–2019) plus 9,912 rated photos.
+          Photo composition flags alone could not predict photo scores (R² ≈ 0), so photos use an
+          evidence-based checklist plus on-device brightness/sharpness (Laplacian variance) checks — never a fake score.</li>
+        <li><strong>Honesty:</strong> improvement cards show <em>predicted</em> change from counterfactual
+          inputs, not proven cause and effect. Health-treatment correlations are selection effects and are
+          never used as advice.</li>
+        <li><strong>Cheer anti-abuse:</strong> client-side rate limiting, honeypot field, interaction and
+          <code>navigator.webdriver</code> signals; production re-verifies server-side before sponsor funds move.</li>
+        <li><strong>Money flow:</strong> donate buttons are a sandbox demo. In production they link to the
+          shelter's own DuitNow QR / FPX / eWallet page — funds go directly to the shelter.</li>
+        <li><strong>Scope:</strong> Malaysia first; localisable for Southeast Asia with local data, currency and language packs.</li>
+      </ul>
+    </details>
+  </section>
+
   <footer>
     <p>Spotlight Fund — built for the PetFinder.my AI Fur Good hackathon. Demo only: no real payments are
-    processed. Model trained on historical competition data; predictions are estimates, not promises.
-    Every pet deserves a spotlight. 🐾</p>
+    processed. Every pet deserves a spotlight. 🐾</p>
   </footer>
-</section>
 </main>
-<div id="toast" class="toast hidden"></div>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

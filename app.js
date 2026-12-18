@@ -3,7 +3,8 @@
    Feature extraction mirrors stage3.py exactly (parity-tested). */
 
 const $ = id => document.getElementById(id);
-let META = null, session = null, lastProfile = null, lastPred = null;
+let META = null, session = null, lastProfile = null, lastPred = null, uploadedPhotoURL = null;
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const PRESETS = [
   { emoji: "🐕", name: "Brownie", blurb: "9-month mixed-breed boy, 1 photo, short description — a classic spotlight candidate.",
@@ -100,7 +101,7 @@ function refreshBreeds() {
     `<option value="0">Unknown / not listed</option>`);
   fillSelect($("f_breed2"), breeds, "BreedID", "BreedName",
     `<option value="0">— none —</option>`);
-  $("f_breed1").value = "307";
+  $("f_breed1").value = type === 2 ? "266" : "307";  // cat: Domestic Short Hair, dog: Mixed Breed
 }
 function readForm() {
   const n = id => Number($(id).value);
@@ -128,7 +129,7 @@ function writeForm(p) {
 }
 function updateWordCount() {
   const w = $("f_desc").value.split(/\s+/).filter(x => x).length;
-  $("wordCount").textContent = `(${w} words — 50–150 works best in the data)`;
+  $("wordCount").textContent = w < 50 ? `(${w} words — add a little more story, 50–150 is best)` : w <= 150 ? `(${w} words — good length ✓)` : `(${w} words — a bit long, 50–150 is best)`;
 }
 function breedName(id) {
   const b = META.breeds.find(b => b.BreedID === id);
@@ -148,7 +149,7 @@ function bucketOf(raw) {
   return b;
 }
 
-async function diagnose() {
+async function diagnose(scroll = true) {
   if (!session) { toast("AI model is still loading — one moment…"); return; }
   const p = readForm();
   lastProfile = p;
@@ -160,44 +161,46 @@ async function diagnose() {
   $("results").classList.remove("hidden");
   $("gauge").style.setProperty("--p", spotlight);
   $("gaugeNum").textContent = spotlight;
-  const level = spotlight >= 70 ? "High spotlight need" : spotlight >= 55 ? "Moderate spotlight need" : "Already shining";
+  const level = spotlight >= 70 ? "Needs spotlight most" : spotlight >= 55 ? "Needs a little more spotlight" : "Already shining";
   $("resultTitle").textContent = `${name}: ${level} (${spotlight}/100)`;
+  $("gauge").setAttribute("aria-label", `Spotlight score ${spotlight} out of 100. Higher means this pet needs more help to be seen.`);
   $("resultSummary").textContent =
-    `Profiles like ${name}'s were typically ${BUCKETS[bucket]} ` +
-    `(predicted speed score ${raw.toFixed(2)} on a 0–4 scale, lower is faster). ` +
+    `Pets with profiles like ${name}'s were usually ${BUCKETS[bucket]}. ` +
     (spotlight >= 45
-      ? "That makes this pet a great candidate for a Spotlight Fund page below."
-      : "This profile is already strong — small tweaks below may still help.");
+      ? "A fundraiser page (below) can help people notice and support this pet."
+      : "This profile is already strong — the small fixes below may still help.");
 
   /* counterfactual fixes */
   const fixes = [];
-  const tryFix = async (title, body, mutate) => {
+  const tryFix = async (title, effort, body, mutate) => {
     const q = JSON.parse(JSON.stringify(p)); mutate(q);
     const delta = raw - await predict(q);
-    fixes.push({ title, body, delta });
+    fixes.push({ title, effort, body, delta });
   };
-  if (p.photos < 5) await tryFix("📸 Add photos (aim for 4–5)",
+  if (p.photos < 5) await tryFix("📸 Add photos (aim for 4–5)", "5 minutes · phone photos",
     "Profiles with no photo stayed unadopted 100+ days 62.5% of the time, vs 25.7% with 4–5 photos.",
     q => { q.photos = 5; });
   const words = p.desc.split(/\s+/).filter(x => x).length;
-  if (words < 50) await tryFix("✍️ Tell a fuller story (50–150 words)",
+  if (words < 50) await tryFix("✍️ Tell a fuller story (50–150 words)", "2 minutes · writing",
     "Add age/story, training, food & living details and a contact method — profiles mentioning these waited less.",
     q => { q.desc = (q.desc + " " + (q.name || "This pet") + " is " + q.age +
       " months old, litter trained and eats kibbles well at home. Friendly and good with children. " +
       "Vaccinated and healthy. Please whatsapp us to adopt!").trim(); });
-  if (!p.name.trim()) await tryFix("🏷️ Give them a name",
+  if (!p.name.trim()) await tryFix("🏷️ Give them a name", "1 minute",
     "Nameless profiles stayed unadopted 100+ days 34.5% of the time, vs 27.4% with a name.",
     q => { q.name = "Buddy"; });
-  if (p.videos === 0) await tryFix("🎬 Add a short video",
+  if (p.videos === 0) await tryFix("🎬 Add a short video", "5 minutes · phone video",
     "Profiles with a video stayed unadopted 100+ days 21.1% of the time, vs 28.3% without.",
     q => { q.videos = 1; });
-  if (p.fee > 0) await tryFix("💛 Let sponsors cover the fee",
+  if (p.fee > 0) await tryFix("💛 Let sponsors cover the fee", "No work — use the page below",
     `A RM${p.fee} fee can slow enquiries. Spotlight Fund lets supporters cover it instead of the adopter.`,
     q => { q.fee = 0; });
   fixes.sort((a, b) => b.delta - a.delta);
+  const helpLabel = d => d >= 0.25 ? "Big help" : d >= 0.08 ? "Medium help" : d > 0.005 ? "Small help" : "Very small help";
   $("fixGrid").innerHTML = fixes.length ? fixes.map(fx => `
     <div class="fix"><strong>${fx.title}</strong>
-      <span class="delta">${fx.delta > 0.005 ? "predicted improvement −" + fx.delta.toFixed(2) + " speed points" : "small predicted effect"}</span>
+      <span class="effort">${fx.effort}</span>
+      <span class="delta">${helpLabel(fx.delta)} expected</span>
       <p>${fx.body}</p></div>`).join("")
     : `<div class="fix"><strong>🌟 Nothing major to fix</strong><p>This profile already covers the basics. Keep photos fresh and share it widely.</p></div>`;
 
@@ -218,7 +221,7 @@ async function diagnose() {
      treatment itself speeds or slows adoption.</li>`;
 
   renderFundraiser(p, spotlight);
-  $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (scroll) $("results").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /* ---------------- fundraiser ---------------- */
@@ -227,28 +230,40 @@ function renderFundraiser(p, spotlight) {
   const species = p.type === 1 ? "dog" : "cat";
   const monthlyCare = p.type === 1 ? 130 : 90;               // RM/month food+care estimate
   const goal = Math.max(150, Math.round((p.fee + monthlyCare * 2) / 10) * 10);
-  const raised = Math.round(goal * 0.35 / 10) * 10;          // demo progress
+  const raised = 0;                                          // starts at zero — never fake progress
+  const photoHtml = uploadedPhotoURL
+    ? `<img class="fund-photo" src="${uploadedPhotoURL}" alt="Photo of ${esc(name)}">`
+    : `<div class="fund-placeholder" aria-label="No photo yet">${p.type === 1 ? "🐕" : "🐱"}<span style="font-size:1rem">Add a photo in step 5</span></div>`;
   $("fundraiser").classList.remove("hidden");
   $("fundCard").innerHTML = `
-    <h3>🔦 Spotlight Fund for ${name}</h3>
-    <p>${name} is a ${p.age}-month-old ${breedName(p.breed1)} ${species} in ${stateName(p.state)} who is
-    still waiting for a forever home. Your support covers ${name}'s care while the spotlight does its work —
-    and if the adoption fee is covered, ${name}'s future family can say yes sooner.</p>
-    <p class="fund-goal"><strong>RM${raised}</strong> raised of <strong>RM${goal}</strong> goal
+    <span class="demo-badge">Demo preview — sample page, no real money yet</span>
+    ${photoHtml}
+    <h3>🔦 Spotlight Fund for ${esc(name)}</h3>
+    <p>${esc(name)} is a ${p.age}-month-old ${esc(breedName(p.breed1))} ${species} in ${esc(stateName(p.state))} who is
+    still waiting for a forever home. Your support covers ${esc(name)}'s care while the spotlight does its work —
+    and if the adoption fee is covered, ${esc(name)}'s future family can say yes sooner.</p>
+    <p class="fund-goal"><strong>RM${raised}</strong> raised so far of <strong>RM${goal}</strong> goal
     <span class="fineprint">(adoption fee RM${p.fee} + 2 months of food &amp; care at ~RM${monthlyCare}/month)</span></p>
-    <div class="progress"><div style="width:${Math.round(raised / goal * 100)}%"></div></div>
+    <div class="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="${goal}" aria-label="Fundraising progress"><div style="width:0%"></div></div>
     <div class="donate-row">
-      ${[10, 30, 50].map(a => `<button data-amt="${a}">Donate RM${a}</button>`).join("")}
+      ${[5, 10, 30, 50].map(a => `<button data-amt="${a}">Donate RM${a} / Derma</button>`).join("")}
     </div>
-    <p class="sandbox-note">🧪 Sandbox demo — no payment is processed. In production this button opens the
-    shelter's own payment link, so donations go directly to the shelter.</p>`;
+    <p class="sandbox-note">🧪 Demo only — no payment is taken here. In real use, this button opens the
+    shelter's own DuitNow QR / FPX / eWallet page, so money goes straight to the shelter.</p>`;
   $("fundCard").querySelectorAll("[data-amt]").forEach(btn =>
     btn.addEventListener("click", () =>
-      toast(`🧪 Sandbox: RM${btn.dataset.amt} for ${name} — no payment processed. In production this opens the shelter's payment page.`)));
-  $("shareText").value =
+      toast(`🧪 Demo: RM${btn.dataset.amt} for ${name} — no payment taken. In real use this opens the shelter's payment page.`)));
+  const shareUrl = location.origin + location.pathname +
+    `#pet=${encodeURIComponent(name)}&goal=${goal}&score=${spotlight}`;
+  const shareText =
     `🔦 ${name} needs a spotlight! This ${p.age}-month-old ${breedName(p.breed1)} ${species} in ` +
-    `${stateName(p.state)} is waiting for a forever home. Chip in RM10 to cover care and the adoption fee, ` +
+    `${stateName(p.state)} is waiting for a forever home. Chip in RM5 to help with care and the adoption fee, ` +
     `or share to help ${name} be seen. 🐾 #SpotlightFund #AdoptDontShop`;
+  $("shareText").value = shareText;
+  $("whatsBtn").href = "https://wa.me/?text=" + encodeURIComponent(shareText + " " + shareUrl);
+  $("fbBtn").href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(shareUrl) +
+    "&quote=" + encodeURIComponent(shareText);
+  $("copyLinkBtn").dataset.url = shareUrl;
 }
 
 /* ---------------- photo checker (canvas) ---------------- */
@@ -284,13 +299,16 @@ function checkPhoto(file) {
       : sharp < 250 ? ["warn", "a little soft"] : ["ok", "nice and sharp"];
     const [cCls, cTxt] = verdict(contrast, 35, 95);
     $("photoMetrics").innerHTML = `
-      <div class="metric"><span>Brightness (avg luminance ${mean.toFixed(0)}/255)</span><b class="${bCls}">${bTxt}</b></div>
-      <div class="metric"><span>Sharpness (Laplacian variance ${sharp.toFixed(0)})</span><b class="${sCls}">${sTxt}</b></div>
-      <div class="metric"><span>Contrast (σ ${contrast.toFixed(0)})</span><b class="${cCls}">${cTxt}</b></div>
-      <p class="fineprint">Measured on your device. Thresholds are practical heuristics; the evidence-based
-      checklist on the left is what the data supports.</p>`;
-    $("photoPreview").src = URL.createObjectURL(file);
+      <div class="metric"><span>Brightness</span><b class="${bCls}">${bTxt}</b></div>
+      <div class="metric"><span>Sharpness</span><b class="${sCls}">${sTxt}</b></div>
+      <div class="metric"><span>Contrast</span><b class="${cCls}">${cTxt}</b></div>
+      <p class="fineprint">Checked on your phone — the photo is not uploaded anywhere.
+      It now also shows on the fundraiser card above.</p>`;
+    if (uploadedPhotoURL) URL.revokeObjectURL(uploadedPhotoURL);
+    uploadedPhotoURL = URL.createObjectURL(file);
+    $("photoPreview").src = uploadedPhotoURL;
     $("photoPreview").classList.remove("hidden");
+    if (lastProfile) renderFundraiser(lastProfile, Math.round(Math.min(Math.max(lastPred || 0, 0), 4) / 4 * 100));
   };
   img.src = URL.createObjectURL(file);
 }
@@ -317,16 +335,16 @@ function cheer() {
   signals.push(`cheers in last 10s: ${recent.length}`);
   if (navigator.webdriver) blocked = blocked || "browser reports automation (webdriver)";
   if (blocked) {
-    $("botReport").innerHTML = `<span class="blocked">🚫 Cheer not counted — ${blocked}.</span><br>
-      Signals: ${signals.join(" · ")}`;
+    $("botReport").innerHTML = `<span class="blocked">🚫 That cheer was not counted — it looked automated. Please tap at a normal speed.</span>
+      <details><summary>Technical details</summary><p class="fineprint">${blocked}. Signals: ${signals.join(" · ")}</p></details>`;
     return;
   }
   cheerTimes.push(now); cheerCount++;
   $("cheerCount").textContent = cheerCount;
-  $("botReport").innerHTML = `<span class="passed">✅ Cheer counted.</span>
-    Signals: ${signals.join(" · ")}<br>
-    <span class="fineprint">In production, cheers are re-verified server-side (account age, IP/device
-    reputation, anomaly detection) before sponsor matching funds are released.</span>`;
+  $("botReport").innerHTML = `<span class="passed">✅ Thank you — cheer counted!</span>
+    <details><summary>How we check cheers are real</summary>
+    <p class="fineprint">Signals: ${signals.join(" · ")}. In production, cheers are re-verified
+    server-side before sponsor matching funds are released.</p></details>`;
 }
 
 /* ---------------- misc ---------------- */
@@ -339,6 +357,10 @@ async function copyText(text, msg) {
   try { await navigator.clipboard.writeText(text); $("copyMsg").textContent = msg; }
   catch { $("copyMsg").textContent = "Copy failed — select the text manually."; }
   setTimeout(() => { $("copyMsg").textContent = ""; }, 3000);
+}
+
+function saveDraft() {
+  try { localStorage.setItem("spotlight-draft", JSON.stringify(readForm())); } catch (e) { /* ignore */ }
 }
 
 async function init() {
@@ -364,35 +386,50 @@ async function init() {
   $("photoInput").addEventListener("change", e => { if (e.target.files[0]) checkPhoto(e.target.files[0]); });
   $("cheerBtn").addEventListener("click", cheer);
   $("copyShareBtn").addEventListener("click", () => copyText($("shareText").value, "Share text copied ✓"));
-  $("copyLinkBtn").addEventListener("click", () => copyText(location.href, "Link copied ✓"));
-  writeForm(PRESETS[0].profile);
+  $("copyLinkBtn").addEventListener("click", e => copyText(e.currentTarget.dataset.url || location.href, "Link copied ✓"));
+  $("heroTryBtn").addEventListener("click", async () => {
+    writeForm(PRESETS[0].profile); saveDraft();
+    try { await diagnose(); } catch (err) { console.error(err); toast("⚠️ " + err.message); }
+  });
+  // autosave draft on this device only
+  $("profileForm").addEventListener("input", saveDraft);
+  $("profileForm").addEventListener("change", saveDraft);
+  let restored = false;
+  try {
+    const draft = JSON.parse(localStorage.getItem("spotlight-draft") || "null");
+    if (draft && (draft.name || draft.desc)) { writeForm(draft); restored = true; }
+  } catch (e) { /* private mode etc. */ }
+  if (!restored) writeForm(PRESETS[0].profile);
 
   try {
     if (typeof ort === "undefined") throw new Error("ONNX Runtime script did not load");
     ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
     ort.env.wasm.numThreads = 1;   // GitHub Pages sends no COOP/COEP, so no SharedArrayBuffer threads
     ort.env.wasm.proxy = false;
-    $("modelStatus").textContent = "Loading AI model… (downloading)";
+    let done = 0;
+    $("modelStatus").textContent = "Step 2 of 3: downloading the AI (one time, about 1 MB)… 0/6";
     const parts = await Promise.all([1, 2, 3, 4, 5, 6].map((i) =>
       fetch("model/model.onnx.b64.part0" + i).then((r) => {
         if (!r.ok) throw new Error("model part " + i + ": HTTP " + r.status);
         return r.text();
-      })));
+      }).then(t => { done++; $("modelStatus").textContent =
+        `Step 2 of 3: downloading the AI (one time, about 1 MB)… ${done}/6`; return t; })));
     const b64 = parts.join("");
     const bin = atob(b64.replace(/\s/g, ""));
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    $("modelStatus").textContent = "Loading AI model… (starting engine)";
+    $("modelStatus").textContent = "Step 3 of 3: starting the AI on your phone…";
     session = await Promise.race([
       ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] }),
       new Promise((_, reject) => setTimeout(
         () => reject(new Error("engine start timed out after 45s")), 45000)),
     ]);
-    $("modelStatus").textContent = "AI ready — runs 100% in your browser.";
-    await diagnose();  // show Brownie's diagnosis immediately
+    $("modelStatus").textContent = "✓ Ready — the AI runs on your phone, free.";
+    $("diagnoseBtn").disabled = false;
+    await diagnose(false);  // show a result immediately, without moving the page
   } catch (err) {
     console.error(err);
-    $("modelStatus").textContent = "⚠️ Model failed to load (" + err.message + "). Check your connection and reload.";
+    $("modelStatus").textContent = "⚠️ The AI could not load (" + err.message + "). Check your connection and reload.";
     toast("⚠️ AI model failed to load: " + err.message);
   }
 }
