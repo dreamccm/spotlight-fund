@@ -4,6 +4,7 @@
 
 const $ = id => document.getElementById(id);
 let META = null, session = null, lastProfile = null, lastPred = null, uploadedPhotoURL = null;
+let isSample = true, sponsorCoversFee = false;
 const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const PRESETS = [
@@ -93,20 +94,35 @@ function fillSelect(el, items, valueKey, labelKey, extra) {
   el.innerHTML = (extra || "") + items.map(i =>
     `<option value="${i[valueKey]}">${i[labelKey]}</option>`).join("");
 }
+const QUICK_BREEDS = { 1: [307, 141, 109, 103, 179], 2: [266, 265, 264, 299, 292] };
 function refreshBreeds() {
   const type = Number($("f_type").value);
   const breeds = META.breeds.filter(b => b.Type === type)
     .sort((a, b) => a.BreedName.localeCompare(b.BreedName));
-  fillSelect($("f_breed1"), breeds, "BreedID", "BreedName",
-    `<option value="0">Unknown / not listed</option>`);
-  fillSelect($("f_breed2"), breeds, "BreedID", "BreedName",
-    `<option value="0">— none —</option>`);
-  $("f_breed1").value = type === 2 ? "266" : "307";  // cat: Domestic Short Hair, dog: Mixed Breed
+  $("breedList").innerHTML = breeds.map(b => `<option value="${esc(b.BreedName)}"></option>`).join("");
+  $("breedQuick").innerHTML = QUICK_BREEDS[type].map(id =>
+    `<button type="button" class="quick-chip" data-breed="${id}">${esc(breedName(id))}</button>`).join("");
+  document.querySelectorAll(".quick-chip").forEach(chip =>
+    chip.addEventListener("click", () => { setBreedInput("f_breed1", Number(chip.dataset.breed)); saveDraft(); }));
+  setBreedInput("f_breed1", type === 2 ? 266 : 307);  // cat: Domestic Short Hair, dog: Mixed Breed
+  $("f_breed2").value = "";
+}
+function setBreedInput(id, breedId) {
+  $(id).value = breedId ? breedName(breedId) : "";
+}
+function breedIdFromInput(id) {
+  const type = Number($("f_type").value);
+  const text = $(id).value.trim().toLowerCase();
+  if (!text) return 0;
+  const exact = META.breeds.find(b => b.Type === type && b.BreedName.toLowerCase() === text);
+  if (exact) return exact.BreedID;
+  const partial = META.breeds.filter(b => b.Type === type && b.BreedName.toLowerCase().includes(text));
+  return partial.length === 1 ? partial[0].BreedID : (type === 2 ? 266 : 307);
 }
 function readForm() {
   const n = id => Number($(id).value);
   return { name: $("f_name").value, type: n("f_type"), age: n("f_age"), gender: n("f_gender"),
-    breed1: n("f_breed1"), breed2: n("f_breed2"), color1: n("f_color1"), color2: n("f_color2"),
+    breed1: breedIdFromInput("f_breed1"), breed2: breedIdFromInput("f_breed2"), color1: n("f_color1"), color2: n("f_color2"),
     color3: n("f_color3"), size: n("f_size"), fur: n("f_fur"), health: n("f_health"),
     vacc: n("f_vacc"), deworm: n("f_deworm"), ster: n("f_ster"), qty: n("f_qty"),
     fee: n("f_fee"), state: n("f_state"), photos: n("f_photos"), videos: n("f_videos"),
@@ -119,17 +135,36 @@ function writeForm(p) {
   if (p.desc === undefined && p.description !== undefined) p.desc = p.description;
   $("f_name").value = p.name || ""; $("f_type").value = p.type; refreshBreeds();
   const set = (id, v) => { $(id).value = (v === undefined || v === null) ? "" : v; };
-  set("f_age", p.age); set("f_gender", p.gender); set("f_breed1", p.breed1); set("f_breed2", p.breed2);
+  set("f_age", p.age); set("f_gender", p.gender); setBreedInput("f_breed1", p.breed1); setBreedInput("f_breed2", p.breed2);
   set("f_color1", p.color1); set("f_color2", p.color2); set("f_color3", p.color3);
   set("f_size", p.size); set("f_fur", p.fur); set("f_health", p.health);
   set("f_vacc", p.vacc); set("f_deworm", p.deworm); set("f_ster", p.ster);
   set("f_qty", p.qty); set("f_fee", p.fee); set("f_state", p.state);
   set("f_photos", p.photos); set("f_videos", p.videos); $("f_desc").value = p.desc || "";
-  updateWordCount();
+  sponsorCoversFee = false;
+  updateWordCount(); updateCheerName(p.name);
 }
 function updateWordCount() {
   const w = $("f_desc").value.split(/\s+/).filter(x => x).length;
-  $("wordCount").textContent = w < 50 ? `(${w} words — add a little more story, 50–150 is best)` : w <= 150 ? `(${w} words — good length ✓)` : `(${w} words — a bit long, 50–150 is best)`;
+  const el = $("wordCount");
+  el.textContent = w === 0 ? "(no story yet — 50–150 words works best)"
+    : w < 50 ? `(${w} words — add a little more story, 50–150 is best)`
+    : w <= 150 ? `(${w} words — good length ✓)`
+    : `(${w} words — a bit long, 50–150 is best)`;
+  el.className = "wordcount " + (w >= 50 && w <= 150 ? "wc-good" : w === 0 ? "wc-bad" : "wc-warn");
+  updateFormNotice();
+}
+function updateFormNotice() {
+  const missing = [];
+  if (!$("f_name").value.trim()) missing.push("a name");
+  if (Number($("f_photos").value) === 0) missing.push("photos");
+  if (!$("f_desc").value.trim()) missing.push("a story");
+  const el = $("formNotice");
+  if (!el) return;
+  if (missing.length) {
+    el.textContent = `💡 You can still check now, but without ${missing.join(" and ")} the result is less accurate.`;
+    el.classList.remove("hidden");
+  } else el.classList.add("hidden");
 }
 function breedName(id) {
   const b = META.breeds.find(b => b.BreedID === id);
@@ -153,7 +188,8 @@ async function diagnose(scroll = true) {
   if (!session) { toast("AI model is still loading — one moment…"); return; }
   const p = readForm();
   lastProfile = p;
-  const raw = await predict(p);
+  const eff = sponsorCoversFee ? { ...p, fee: 0 } : p;
+  const raw = await predict(eff);
   lastPred = raw;
   const bucket = bucketOf(raw);
   const spotlight = Math.round(Math.min(Math.max(raw, 0), 4) / 4 * 100);
@@ -172,36 +208,37 @@ async function diagnose(scroll = true) {
 
   /* counterfactual fixes */
   const fixes = [];
-  const tryFix = async (title, effort, body, mutate) => {
-    const q = JSON.parse(JSON.stringify(p)); mutate(q);
+  const tryFix = async (title, effort, body, mutate, action) => {
+    const q = JSON.parse(JSON.stringify(eff)); mutate(q);
     const delta = raw - await predict(q);
-    fixes.push({ title, effort, body, delta });
+    fixes.push({ title, effort, body, delta, action });
   };
   if (p.photos < 5) await tryFix("📸 Add photos (aim for 4–5)", "5 minutes · phone photos",
     "Profiles with no photo stayed unadopted 100+ days 62.5% of the time, vs 25.7% with 4–5 photos.",
-    q => { q.photos = 5; });
+    q => { q.photos = 5; }, "photos");
   const words = p.desc.split(/\s+/).filter(x => x).length;
   if (words < 50) await tryFix("✍️ Tell a fuller story (50–150 words)", "2 minutes · writing",
     "Add age/story, training, food & living details and a contact method — profiles mentioning these waited less.",
     q => { q.desc = (q.desc + " " + (q.name || "This pet") + " is " + q.age +
       " months old, litter trained and eats kibbles well at home. Friendly and good with children. " +
-      "Vaccinated and healthy. Please whatsapp us to adopt!").trim(); });
+      "Vaccinated and healthy. Please whatsapp us to adopt!").trim(); }, "desc");
   if (!p.name.trim()) await tryFix("🏷️ Give them a name", "1 minute",
     "Nameless profiles stayed unadopted 100+ days 34.5% of the time, vs 27.4% with a name.",
-    q => { q.name = "Buddy"; });
+    q => { q.name = "Buddy"; }, "name");
   if (p.videos === 0) await tryFix("🎬 Add a short video", "5 minutes · phone video",
     "Profiles with a video stayed unadopted 100+ days 21.1% of the time, vs 28.3% without.",
-    q => { q.videos = 1; });
-  if (p.fee > 0) await tryFix("💛 Let sponsors cover the fee", "No work — use the page below",
+    q => { q.videos = 1; }, "video");
+  if (p.fee > 0 && !sponsorCoversFee) await tryFix("💛 Let sponsors cover the fee", "No work — use the page below",
     `A RM${p.fee} fee can slow enquiries. Spotlight Fund lets supporters cover it instead of the adopter.`,
-    q => { q.fee = 0; });
+    q => { q.fee = 0; }, "fee");
   fixes.sort((a, b) => b.delta - a.delta);
   const helpLabel = d => d >= 0.25 ? "Big help" : d >= 0.08 ? "Medium help" : d > 0.005 ? "Small help" : "Very small help";
   $("fixGrid").innerHTML = fixes.length ? fixes.map(fx => `
     <div class="fix"><strong>${fx.title}</strong>
       <span class="effort">${fx.effort}</span>
       <span class="delta">${helpLabel(fx.delta)} expected</span>
-      <p>${fx.body}</p></div>`).join("")
+      <p>${fx.body}</p>
+      <button type="button" class="secondary apply-btn" data-action="${fx.action}">Apply suggestion</button></div>`).join("")
     : `<div class="fix"><strong>🌟 Nothing major to fix</strong><p>This profile already covers the basics. Keep photos fresh and share it widely.</p></div>`;
 
   /* checklist */
@@ -216,12 +253,36 @@ async function diagnose(scroll = true) {
     item(tf.kw_cta_contact_has, "Clear contact / call to action") +
     item(!!p.name.trim(), "Has a name") +
     item(p.videos > 0, "Has a video") +
-    `<li>ℹ️ Health info (vaccination, sterilisation) is shown as a trust signal. In historical data,
+    `<li>ℹ️ Health info (vaccination, neutering/spaying) is shown as a trust signal. In historical data,
      fully-treated pets often waited longer because they had been in care longer — so we never claim
      treatment itself speeds or slows adoption.</li>`;
 
+  document.querySelectorAll(".apply-btn").forEach(btn =>
+    btn.addEventListener("click", () => applySuggestion(btn.dataset.action)));
+  updateCheerName(p.name);
   renderFundraiser(p, spotlight);
   if (scroll) $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function applySuggestion(action) {
+  const name = $("f_name").value.trim() || "This pet";
+  if (action === "photos") { $("f_photos").value = 5; toast("📸 Photo count set to 5 — add the real photos in step 5."); }
+  else if (action === "video") { $("f_videos").value = 1; toast("🎬 Video added to the profile."); }
+  else if (action === "fee") { sponsorCoversFee = true; toast("💛 Sponsors now cover the adoption fee on the page below."); }
+  else if (action === "name") { $("profile").scrollIntoView({ behavior: "smooth" }); $("f_name").focus(); return; }
+  else if (action === "desc") {
+    const ta = $("f_desc");
+    if (!ta.value.includes("litter trained")) {
+      ta.value = (ta.value + " " + name + " is " + ($("f_age").value || "?") +
+        " months old, litter trained and eats kibbles well at home. Friendly and good with children. " +
+        "Vaccinated and healthy. Please whatsapp us to adopt!").trim();
+      toast("✍️ Story template added — please edit it so it is true for this pet.");
+    }
+    updateWordCount();
+    $("profile").scrollIntoView({ behavior: "smooth" }); ta.focus();
+  }
+  isSample = false; saveDraft(); updateFormNotice();
+  try { await diagnose(action !== "desc"); } catch (err) { toast("⚠️ " + err.message); }
 }
 
 /* ---------------- fundraiser ---------------- */
@@ -249,7 +310,18 @@ function renderFundraiser(p, spotlight) {
       ${[5, 10, 30, 50].map(a => `<button data-amt="${a}">Donate RM${a} / Derma</button>`).join("")}
     </div>
     <p class="sandbox-note">🧪 Demo only — no payment is taken here. In real use, this button opens the
-    shelter's own DuitNow QR / FPX / eWallet page, so money goes straight to the shelter.</p>`;
+    shelter's own DuitNow QR / FPX / eWallet page, so money goes straight to the shelter.</p>
+    <details class="about-fund">
+      <summary>About this fundraiser</summary>
+      <ul class="checklist">
+        <li>🧑 Rescuer: <strong id="aboutRescuer">${esc($("f_rescuer").value.trim() || "not added yet")}</strong> · ${esc(stateName(p.state))}, Malaysia</li>
+        <li>🔗 Profile / contact: <span id="aboutContact">${esc($("f_contact").value.trim() || "not added yet")}</span></li>
+        <li>🎯 Goal RM${goal} = adoption fee RM${p.fee}${sponsorCoversFee ? " (covered by sponsors, not the adopter)" : ""} + 2 months of food &amp; care at ~RM${monthlyCare}/month, set by the rescuer. Extra funds stay with the shelter for other pets.</li>
+        <li>📊 The score is an estimate from 14,993 historical Malaysian profiles (2018–2019). It is not a promise that ${esc(name)} will be adopted by a certain date.</li>
+        <li>${isSample ? "🐾 This is a <strong>sample pet</strong> for trying the demo." : "🐾 This page was made from details the rescuer entered."}</li>
+        <li>🔒 Privacy: the profile and photo are processed in this browser only and are not uploaded. Only the page code and AI model are downloaded from the hosting CDN.</li>
+      </ul>
+    </details>`;
   $("fundCard").querySelectorAll("[data-amt]").forEach(btn =>
     btn.addEventListener("click", () =>
       toast(`🧪 Demo: RM${btn.dataset.amt} for ${name} — no payment taken. In real use this opens the shelter's payment page.`)));
@@ -320,6 +392,18 @@ const cheerTimes = [];
 ["pointerdown", "keydown", "touchstart"].forEach(ev =>
   addEventListener(ev, () => { interacted = true; }, { passive: true }));
 
+function updateCheerName(name) {
+  const n = (name || "").trim();
+  $("cheerBtn").textContent = n ? `💛 Cheer for ${n}` : "💛 Cheer for this pet";
+}
+function renderCheerGoal() {
+  const pct = Math.min(100, cheerCount);
+  $("cheerBar").style.width = pct + "%";
+  $("cheerProgress").setAttribute("aria-valuenow", String(Math.min(100, cheerCount)));
+  $("cheerGoalText").textContent = cheerCount >= 100
+    ? "🎉 100 cheers reached — the RM50 sponsor match would unlock now (demo design)."
+    : `${100 - cheerCount} more cheers to unlock the RM50 sponsor match (demo design — no real sponsor yet).`;
+}
 function cheer() {
   const now = Date.now();
   const signals = [];
@@ -341,6 +425,7 @@ function cheer() {
   }
   cheerTimes.push(now); cheerCount++;
   $("cheerCount").textContent = cheerCount;
+  renderCheerGoal();
   $("botReport").innerHTML = `<span class="passed">✅ Thank you — cheer counted!</span>
     <details><summary>How we check cheers are real</summary>
     <p class="fineprint">Signals: ${signals.join(" · ")}. In production, cheers are re-verified
@@ -376,6 +461,7 @@ async function init() {
     <strong>${p.name}</strong><span>${p.blurb}</span></button>`).join("");
   document.querySelectorAll(".preset").forEach(btn =>
     btn.addEventListener("click", async () => {
+      isSample = true;
       writeForm(PRESETS[Number(btn.dataset.i)].profile);
       try { await diagnose(); } catch (err) { console.error(err); toast("⚠️ Diagnosis failed: " + err.message); }
     }));
@@ -383,21 +469,37 @@ async function init() {
   $("f_desc").addEventListener("input", updateWordCount);
   $("profileForm").addEventListener("submit", e => { e.preventDefault();
     diagnose().catch(err => { console.error(err); toast("⚠️ Diagnosis failed: " + err.message); }); });
-  $("photoInput").addEventListener("change", e => { if (e.target.files[0]) checkPhoto(e.target.files[0]); });
+  $("photoInput").addEventListener("change", e => {
+    const files = [...e.target.files];
+    if (!files.length) return;
+    const cur = Number($("f_photos").value) || 0;
+    const next = Math.max(cur, files.length);
+    if (next !== cur) { $("f_photos").value = next; updateFormNotice(); saveDraft();
+      toast(`📸 Photo count updated to ${next}.`); }
+    checkPhoto(files[0]);
+  });
   $("cheerBtn").addEventListener("click", cheer);
   $("copyShareBtn").addEventListener("click", () => copyText($("shareText").value, "Share text copied ✓"));
   $("copyLinkBtn").addEventListener("click", e => copyText(e.currentTarget.dataset.url || location.href, "Link copied ✓"));
   $("heroTryBtn").addEventListener("click", async () => {
+    isSample = true;
     writeForm(PRESETS[0].profile); saveDraft();
     try { await diagnose(); } catch (err) { console.error(err); toast("⚠️ " + err.message); }
   });
+  ["f_rescuer", "f_contact"].forEach(id => $(id).addEventListener("input", () => {
+    const r = $("aboutRescuer"), c = $("aboutContact");
+    if (r) r.textContent = $("f_rescuer").value.trim() || "not added yet";
+    if (c) c.textContent = $("f_contact").value.trim() || "not added yet";
+  }));
+  $("f_name").addEventListener("input", e => { updateCheerName(e.target.value); updateFormNotice(); });
+  ["f_photos", "f_age", "f_fee"].forEach(id => $(id).addEventListener("input", updateFormNotice));
   // autosave draft on this device only
-  $("profileForm").addEventListener("input", saveDraft);
+  $("profileForm").addEventListener("input", () => { isSample = false; saveDraft(); });
   $("profileForm").addEventListener("change", saveDraft);
   let restored = false;
   try {
     const draft = JSON.parse(localStorage.getItem("spotlight-draft") || "null");
-    if (draft && (draft.name || draft.desc)) { writeForm(draft); restored = true; }
+    if (draft && (draft.name || draft.desc)) { writeForm(draft); restored = true; isSample = false; }
   } catch (e) { /* private mode etc. */ }
   if (!restored) writeForm(PRESETS[0].profile);
 

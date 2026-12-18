@@ -11,7 +11,7 @@
 <meta property="og:url" content="https://dreamccm.github.io/spotlight-fund/">
 <meta property="og:image" content="https://dreamccm.github.io/spotlight-fund/og.svg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 <header class="hero">
@@ -48,12 +48,12 @@
         <label>Name <input id="f_name" type="text" placeholder="e.g. Brownie"></label>
         <label>Dog or cat?
           <select id="f_type"><option value="1">🐕 Dog</option><option value="2">🐱 Cat</option></select></label>
-        <label>Age (months) <input id="f_age" type="number" inputmode="numeric" min="0" max="300" value="9"></label>
+        <label>Age (months) <input id="f_age" type="number" inputmode="numeric" min="0" max="240" value="9"><span class="range-hint">0–240 months (0 = under 1 month)</span></label>
         <label>Gender
-          <select id="f_gender"><option value="1">Male</option><option value="2">Female</option><option value="3">Mixed group</option></select></label>
+          <select id="f_gender"><option value="1">Male</option><option value="2">Female</option><option value="3">Litter / group listing</option></select></label>
         <label>State <select id="f_state"></select></label>
-        <label>Photos on profile <input id="f_photos" type="number" inputmode="numeric" min="0" max="30" value="1"></label>
-        <label>Adoption fee (RM) <input id="f_fee" type="number" inputmode="numeric" min="0" max="5000" value="0"></label>
+        <label>Photos on profile <input id="f_photos" type="number" inputmode="numeric" min="0" max="30" value="1"><span class="range-hint">0–30 · 4–5 is best</span></label>
+        <label>Adoption fee (RM) <input id="f_fee" type="number" inputmode="numeric" min="0" max="5000" value="0"><span class="range-hint">RM0–5,000 · 0 if free</span></label>
       </div>
       <label class="wide">About this pet <span class="wordcount" id="wordCount"></span>
         <textarea id="f_desc" rows="5" placeholder="Tell their story: age, personality, training, food, home, how to contact you…"></textarea></label>
@@ -61,8 +61,12 @@
       <details class="more-details">
         <summary>More details (optional) — breed, colour, health…</summary>
         <div class="grid">
-          <label>Main breed <select id="f_breed1"></select></label>
-          <label>Second breed (optional) <select id="f_breed2"></select></label>
+          <label>Main breed — type to search
+            <input id="f_breed1" list="breedList" placeholder="Start typing, e.g. Mixed…" autocomplete="off">
+            <span class="quick-row" id="breedQuick" aria-label="Common breeds"></span></label>
+          <label>Second breed (optional) — type to search
+            <input id="f_breed2" list="breedList" placeholder="Leave blank if none" autocomplete="off"></label>
+          <datalist id="breedList"></datalist>
           <label>Main colour <select id="f_color1"></select></label>
           <label>Second colour <select id="f_color2"></select></label>
           <label>Third colour <select id="f_color3"></select></label>
@@ -83,6 +87,7 @@
         </div>
       </details>
 
+      <p class="form-notice hidden" id="formNotice" role="status" aria-live="polite"></p>
       <button type="submit" class="primary" id="diagnoseBtn" disabled>🔦 Check profile / <span lang="ms">Semak profil</span></button>
       <p class="fineprint">Based on 14,993 past Malaysian pet profiles. This is an estimate, not a promise.</p>
     </form>
@@ -111,6 +116,10 @@
   <section class="card hidden" id="fundraiser">
     <h2>4 · Fundraiser page / <span lang="ms">Halaman sumbangan</span></h2>
     <p class="hint">Made for you from the result above. Share it so people can help with food, care and the adoption fee.</p>
+    <div class="grid trust-inputs">
+      <label>Your name / shelter (optional) <input id="f_rescuer" type="text" placeholder="e.g. Aina — KL Cat Rescue"></label>
+      <label>PetFinder.my profile or contact link (optional) <input id="f_contact" type="url" inputmode="url" placeholder="https://…"></label>
+    </div>
     <article class="fund-card" id="fundCard"></article>
     <div class="share-row">
       <a class="share-btn whatsapp" id="whatsBtn" href="#" target="_blank" rel="noopener">💬 Share on WhatsApp / <span lang="ms">Kongsi</span></a>
@@ -130,8 +139,8 @@
     and it will also appear on the fundraiser card above.</p>
     <div class="photo-row">
       <div>
-        <label class="upload-btn" for="photoInput">📸 Choose a photo</label>
-        <input type="file" id="photoInput" accept="image/*" class="visually-hidden">
+        <label class="upload-btn" for="photoInput">📸 Tap to add photos<br><span>You can pick more than one — the photo count updates for you</span></label>
+        <input type="file" id="photoInput" accept="image/*" multiple class="visually-hidden">
         <canvas id="photoCanvas" width="256" height="256" class="hidden"></canvas>
         <img id="photoPreview" alt="Your pet photo" class="hidden">
       </div>
@@ -150,10 +159,15 @@
   <!-- ============ 6. cheer ============ -->
   <section class="card" id="cheer">
     <h2>6 · Cheer wall</h2>
-    <p class="hint">Cheers show sponsors which pets people care about. Real cheers can unlock sponsor matching.</p>
+    <p class="hint">Cheers show sponsors which pets people care about. In this demo design,
+    <strong>100 verified cheers unlock a RM50 sponsor match</strong> for this pet.</p>
     <div class="cheer-row">
       <button class="primary" id="cheerBtn" type="button">💛 Cheer for this pet</button>
-      <div class="cheer-count"><strong id="cheerCount">0</strong> cheers</div>
+      <div class="cheer-count"><strong id="cheerCount">0</strong><span>verified cheers</span></div>
+      <div class="cheer-goal">
+        <div class="progress" role="progressbar" aria-label="Cheers toward sponsor match" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="cheerProgress"><div id="cheerBar" style="width:0%"></div></div>
+        <p class="fineprint" id="cheerGoalText">100 cheers to unlock the RM50 sponsor match (demo design — no real sponsor yet).</p>
+      </div>
       <input type="text" id="hp_field" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
     </div>
     <div id="botReport" class="bot-report"></div>
@@ -190,6 +204,6 @@
 </main>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

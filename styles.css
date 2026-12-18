@@ -101,3 +101,24 @@ button{font:inherit;cursor:pointer;border:none;border-radius:10px;padding:12px 2
 footer{color:var(--muted);font-size:.92rem;text-align:center;padding:10px 20px 30px}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#3d2c1e;color:#fff;
   padding:13px 22px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:90vw;text-align:center;z-index:50}
+
+/* P1 additions */
+.range-hint{font-size:.82rem;color:var(--muted);font-weight:400}
+.wordcount.wc-good{color:var(--good);font-weight:700}
+.wordcount.wc-warn{color:var(--warn);font-weight:700}
+.wordcount.wc-bad{color:var(--bad);font-weight:700}
+.form-notice{background:#fef3c7;border:1px solid #f59e0b;color:#78350f;border-radius:10px;padding:11px 14px;margin:16px 0 0;font-size:.95rem}
+.quick-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:2px}
+.quick-chip{background:#fff3e0;color:var(--accent2);border:1px solid var(--accent);border-radius:999px;padding:7px 12px;min-height:40px;font-size:.88rem;font-weight:700}
+.apply-btn{margin-top:10px;min-height:44px;padding:9px 16px}
+.trust-inputs{margin-bottom:14px}
+.about-fund{margin-top:14px;border-top:1px dashed var(--line);padding-top:8px}
+.about-fund summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.upload-btn{flex-direction:column;gap:4px;min-height:96px;text-align:center;font-size:1.05rem}
+.upload-btn span{font-size:.88rem;font-weight:600;color:var(--muted)}
+.cheer-count{display:flex;flex-direction:column;line-height:1.15}
+.cheer-count strong{font-size:2rem}
+.cheer-count span{color:var(--muted);font-size:.88rem;font-weight:700}
+.cheer-goal{flex:1 1 260px;min-width:240px}
+.cheer-goal .progress{margin:0 0 6px}
+.cheer-goal p{margin:0}
