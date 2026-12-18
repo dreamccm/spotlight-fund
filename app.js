@@ -4,7 +4,21 @@
 
 const $ = id => document.getElementById(id);
 let META = null, session = null, lastProfile = null, lastPred = null, uploadedPhotoURL = null;
-let isSample = true, sponsorCoversFee = false;
+let isSample = true, sponsorCoversFee = false, monthlyDonate = false, lastSpotlight = null;
+/* Display currency pack. Goals are set in RM; these fixed approximate rates
+   (per RM1) are for display only and are labelled as such in the UI. */
+const CURRENCIES = {
+  RM:  { rate: 1,    fmt: v => "RM" + Math.round(v).toLocaleString("en-MY") },
+  USD: { rate: 0.24, fmt: v => "US$" + (v < 20 ? v.toFixed(2) : Math.round(v).toLocaleString("en-US")) },
+  SGD: { rate: 0.31, fmt: v => "S$" + (v < 20 ? v.toFixed(2) : Math.round(v).toLocaleString("en-SG")) },
+  IDR: { rate: 3800, fmt: v => "Rp" + (Math.round(v / 1000) * 1000).toLocaleString("id-ID") },
+  THB: { rate: 7.7,  fmt: v => "฿" + Math.round(v).toLocaleString("th-TH") },
+  PHP: { rate: 14,   fmt: v => "₱" + Math.round(v).toLocaleString("en-PH") },
+};
+let currency = "RM";
+try { currency = localStorage.getItem("spotlight-currency") || "RM"; } catch (e) {}
+if (!CURRENCIES[currency]) currency = "RM";
+const money = rm => CURRENCIES[currency].fmt(rm * CURRENCIES[currency].rate);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const PRESETS = [
@@ -194,9 +208,10 @@ async function diagnose(scroll = true) {
   const bucket = bucketOf(raw);
   const spotlight = Math.round(Math.min(Math.max(raw, 0), 4) / 4 * 100);
   const name = p.name.trim() || "This pet";
+  lastSpotlight = spotlight;
   $("results").classList.remove("hidden");
-  $("gauge").style.setProperty("--p", spotlight);
-  $("gaugeNum").textContent = spotlight;
+  reveal($("results"));
+  animateGauge(spotlight);
   const level = spotlight >= 70 ? "Needs spotlight most" : spotlight >= 55 ? "Needs a little more spotlight" : "Already shining";
   $("resultTitle").textContent = `${name}: ${level} (${spotlight}/100)`;
   $("gauge").setAttribute("aria-label", `Spotlight score ${spotlight} out of 100. Higher means this pet needs more help to be seen.`);
@@ -229,12 +244,12 @@ async function diagnose(scroll = true) {
     "Profiles with a video stayed unadopted 100+ days 21.1% of the time, vs 28.3% without.",
     q => { q.videos = 1; }, "video");
   if (p.fee > 0 && !sponsorCoversFee) await tryFix("💛 Let sponsors cover the fee", "No work — use the page below",
-    `A RM${p.fee} fee can slow enquiries. Spotlight Fund lets supporters cover it instead of the adopter.`,
+    `A ${money(p.fee)} fee can slow enquiries. Spotlight Fund lets supporters cover it instead of the adopter.`,
     q => { q.fee = 0; }, "fee");
   fixes.sort((a, b) => b.delta - a.delta);
   const helpLabel = d => d >= 0.25 ? "Big help" : d >= 0.08 ? "Medium help" : d > 0.005 ? "Small help" : "Very small help";
-  $("fixGrid").innerHTML = fixes.length ? fixes.map(fx => `
-    <div class="fix"><strong>${fx.title}</strong>
+  $("fixGrid").innerHTML = fixes.length ? fixes.map((fx, i) => `
+    <div class="fix reveal" style="animation-delay:${i * 70}ms"><strong>${fx.title}</strong>
       <span class="effort">${fx.effort}</span>
       <span class="delta">${helpLabel(fx.delta)} expected</span>
       <p>${fx.body}</p>
@@ -295,7 +310,7 @@ function renderFundraiser(p, spotlight) {
   const photoHtml = uploadedPhotoURL
     ? `<img class="fund-photo" src="${uploadedPhotoURL}" alt="Photo of ${esc(name)}">`
     : `<div class="fund-placeholder" aria-label="No photo yet">${p.type === 1 ? "🐕" : "🐱"}<span style="font-size:1rem">Add a photo in step 5</span></div>`;
-  $("fundraiser").classList.remove("hidden");
+  $("fundraiser").classList.remove("hidden"); reveal($("fundraiser"));
   $("fundCard").innerHTML = `
     <span class="demo-badge">Demo preview — sample page, no real money yet</span>
     ${photoHtml}
@@ -303,20 +318,25 @@ function renderFundraiser(p, spotlight) {
     <p>${esc(name)} is a ${p.age}-month-old ${esc(breedName(p.breed1))} ${species} in ${esc(stateName(p.state))} who is
     still waiting for a forever home. Your support covers ${esc(name)}'s care while the spotlight does its work —
     and if the adoption fee is covered, ${esc(name)}'s future family can say yes sooner.</p>
-    <p class="fund-goal"><strong>RM${raised}</strong> raised so far of <strong>RM${goal}</strong> goal
-    <span class="fineprint">(adoption fee RM${p.fee} + 2 months of food &amp; care at ~RM${monthlyCare}/month)</span></p>
+    <p class="fund-goal"><strong>${money(raised)}</strong> raised so far of <strong>${money(goal)}</strong> goal
+    <span class="fineprint">(adoption fee ${money(p.fee)} + 2 months of food &amp; care at ~${money(monthlyCare)}/month${currency !== "RM" ? "; converted from RM at a fixed approximate rate" : ""})</span></p>
     <div class="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="${goal}" aria-label="Fundraising progress"><div style="width:0%"></div></div>
-    <div class="donate-row">
-      ${[5, 10, 30, 50].map(a => `<button data-amt="${a}">Donate RM${a} / Derma</button>`).join("")}
+    <div class="donate-mode" role="group" aria-label="Donation type">
+      <button type="button" data-mode="once" class="${monthlyDonate ? "" : "on"}" aria-pressed="${!monthlyDonate}">One-time</button>
+      <button type="button" data-mode="monthly" class="${monthlyDonate ? "on" : ""}" aria-pressed="${monthlyDonate}">Monthly / <span lang="ms">Bulanan</span></button>
     </div>
-    <p class="sandbox-note">🧪 Demo only — no payment is taken here. In real use, this button opens the
-    shelter's own DuitNow QR / FPX / eWallet page, so money goes straight to the shelter.</p>
+    <div class="donate-row">
+      ${[5, 10, 30, 50].map(a => `<button data-amt="${a}">Donate ${money(a)}${monthlyDonate ? "/month" : ""} / Derma</button>`).join("")}
+    </div>
+    <p class="sandbox-note">🧪 Demo only — no payment is taken here.${monthlyDonate
+      ? " Monthly giving is a design preview: in production the supporter authorises a recurring charge on the shelter's own payment page and can cancel any time; steady monthly support covers food and care while a pet waits."
+      : " In real use, this button opens the shelter's own DuitNow QR / FPX / eWallet page, so money goes straight to the shelter."}</p>
     <details class="about-fund">
       <summary>About this fundraiser</summary>
       <ul class="checklist">
         <li>🧑 Rescuer: <strong id="aboutRescuer">${esc($("f_rescuer").value.trim() || "not added yet")}</strong> · ${esc(stateName(p.state))}, Malaysia</li>
         <li>🔗 Profile / contact: <span id="aboutContact">${esc($("f_contact").value.trim() || "not added yet")}</span></li>
-        <li>🎯 Goal RM${goal} = adoption fee RM${p.fee}${sponsorCoversFee ? " (covered by sponsors, not the adopter)" : ""} + 2 months of food &amp; care at ~RM${monthlyCare}/month, set by the rescuer. Extra funds stay with the shelter for other pets.</li>
+        <li>🎯 Goal ${money(goal)} = adoption fee ${money(p.fee)}${sponsorCoversFee ? " (covered by sponsors, not the adopter)" : ""} + 2 months of food &amp; care at ~${money(monthlyCare)}/month, set by the rescuer. Extra funds stay with the shelter for other pets.</li>
         <li>📊 The score is an estimate from 14,993 historical Malaysian profiles (2018–2019). It is not a promise that ${esc(name)} will be adopted by a certain date.</li>
         <li>${isSample ? "🐾 This is a <strong>sample pet</strong> for trying the demo." : "🐾 This page was made from details the rescuer entered."}</li>
         <li>🔒 Privacy: the profile and photo are processed in this browser only and are not uploaded. Only the page code and AI model are downloaded from the hosting CDN.</li>
@@ -324,12 +344,17 @@ function renderFundraiser(p, spotlight) {
     </details>`;
   $("fundCard").querySelectorAll("[data-amt]").forEach(btn =>
     btn.addEventListener("click", () =>
-      toast(`🧪 Demo: RM${btn.dataset.amt} for ${name} — no payment taken. In real use this opens the shelter's payment page.`)));
+      toast(`🧪 Demo: ${money(Number(btn.dataset.amt))}${monthlyDonate ? " every month" : ""} for ${name} — no payment taken. In real use this opens the shelter's payment page.`)));
+  $("fundCard").querySelectorAll("[data-mode]").forEach(btn =>
+    btn.addEventListener("click", () => {
+      monthlyDonate = btn.dataset.mode === "monthly";
+      renderFundraiser(p, spotlight);
+    }));
   const shareUrl = location.origin + location.pathname +
     `#pet=${encodeURIComponent(name)}&goal=${goal}&score=${spotlight}`;
   const shareText =
     `🔦 ${name} needs a spotlight! This ${p.age}-month-old ${breedName(p.breed1)} ${species} in ` +
-    `${stateName(p.state)} is waiting for a forever home. Chip in RM5 to help with care and the adoption fee, ` +
+    `${stateName(p.state)} is waiting for a forever home. Chip in ${money(5)} to help with care and the adoption fee, ` +
     `or share to help ${name} be seen. 🐾 #SpotlightFund #AdoptDontShop`;
   $("shareText").value = shareText;
   $("whatsBtn").href = "https://wa.me/?text=" + encodeURIComponent(shareText + " " + shareUrl);
@@ -401,8 +426,8 @@ function renderCheerGoal() {
   $("cheerBar").style.width = pct + "%";
   $("cheerProgress").setAttribute("aria-valuenow", String(Math.min(100, cheerCount)));
   $("cheerGoalText").textContent = cheerCount >= 100
-    ? "🎉 100 cheers reached — the RM50 sponsor match would unlock now (demo design)."
-    : `${100 - cheerCount} more cheers to unlock the RM50 sponsor match (demo design — no real sponsor yet).`;
+    ? `🎉 100 cheers reached — the ${money(50)} sponsor match would unlock now (demo design).`
+    : `${100 - cheerCount} more cheers to unlock the ${money(50)} sponsor match (demo design — no real sponsor yet).`;
 }
 function cheer() {
   const now = Date.now();
@@ -432,6 +457,25 @@ function cheer() {
     server-side before sponsor matching funds are released.</p></details>`;
 }
 
+/* ---------------- motion (reduced-motion aware) ---------------- */
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function reveal(el) {
+  if (!el || reducedMotion()) return;
+  el.classList.remove("reveal"); void el.offsetWidth; el.classList.add("reveal");
+}
+function animateGauge(target) {
+  const g = $("gauge"), num = $("gaugeNum");
+  if (reducedMotion()) { g.style.setProperty("--p", target); num.textContent = target; return; }
+  const start = performance.now(), dur = 800;
+  const tick = (t) => {
+    const k = Math.min(1, (t - start) / dur), eased = 1 - (1 - k) ** 3;
+    const v = Math.round(target * eased);
+    g.style.setProperty("--p", v); num.textContent = v;
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 /* ---------------- misc ---------------- */
 let toastTimer;
 function toast(msg) {
@@ -449,6 +493,22 @@ function saveDraft() {
 }
 
 async function init() {
+  const curSel = $("f_currency");
+  if (curSel) {
+    curSel.value = currency;
+    curSel.addEventListener("change", () => {
+      currency = curSel.value;
+      try { localStorage.setItem("spotlight-currency", currency); } catch (e) {}
+      if (lastProfile) renderFundraiser(lastProfile, lastSpotlight ?? 0);
+      renderCheerGoal();
+      toast("💱 Amounts now shown in " + currency + " (fixed approximate rate).");
+    });
+  }
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(err => console.warn("SW:", err));
+  }
+  const setOnline = () => $("offlineBanner").classList.toggle("hidden", navigator.onLine);
+  addEventListener("online", setOnline); addEventListener("offline", setOnline); setOnline();
   META = await (await fetch("model_meta.json")).json();
   fillSelect($("f_color1"), META.colors, "ColorID", "ColorName");
   fillSelect($("f_color2"), META.colors, "ColorID", "ColorName", `<option value="0">— none —</option>`);

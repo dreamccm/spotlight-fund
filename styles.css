@@ -122,3 +122,20 @@ footer{color:var(--muted);font-size:.92rem;text-align:center;padding:10px 20px 3
 .cheer-goal{flex:1 1 260px;min-width:240px}
 .cheer-goal .progress{margin:0 0 6px}
 .cheer-goal p{margin:0}
+
+/* P2 additions: PWA banner, currency, monthly giving, motion */
+.offline-banner{max-width:920px;margin:14px auto 0;padding:11px 16px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;border-radius:12px;font-weight:600}
+.currency-row{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:12px;align-items:end;margin-bottom:14px}
+@media(max-width:640px){.currency-row{grid-template-columns:1fr}}
+.donate-mode{display:inline-flex;border:2px solid var(--accent);border-radius:999px;overflow:hidden;margin-top:12px}
+.donate-mode button{background:#fff;color:var(--accent2);border-radius:0;padding:10px 18px;min-height:44px}
+.donate-mode button.on{background:var(--accent);color:#fff}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.reveal{animation:rise .45s ease both}
+.gauge{transition:none}
+.progress div{transition:width .6s ease}
+@media (prefers-reduced-motion: reduce){
+  .reveal{animation:none}
+  .progress div{transition:none}
+  html{scroll-behavior:auto}
+}

@@ -11,7 +11,11 @@
 <meta property="og:url" content="https://dreamccm.github.io/spotlight-fund/">
 <meta property="og:image" content="https://dreamccm.github.io/spotlight-fund/og.svg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="styles.css?v=4">
+<meta name="theme-color" content="#b45309">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <header class="hero">
@@ -32,6 +36,7 @@
   </div>
 </header>
 
+<p class="offline-banner hidden" id="offlineBanner" role="status">📴 You are offline — the saved app and AI still work on this phone. Sharing needs a connection.</p>
 <main>
   <!-- ============ 1. presets ============ -->
   <section class="card" id="presets">
@@ -116,6 +121,19 @@
   <section class="card hidden" id="fundraiser">
     <h2>4 · Fundraiser page / <span lang="ms">Halaman sumbangan</span></h2>
     <p class="hint">Made for you from the result above. Share it so people can help with food, care and the adoption fee.</p>
+    <div class="currency-row">
+      <label>Show amounts in
+        <select id="f_currency">
+          <option value="RM" selected>RM — Malaysian ringgit</option>
+          <option value="USD">USD — US dollar</option>
+          <option value="SGD">SGD — Singapore dollar</option>
+          <option value="IDR">IDR — Indonesian rupiah</option>
+          <option value="THB">THB — Thai baht</option>
+          <option value="PHP">PHP — Philippine peso</option>
+        </select></label>
+      <p class="fineprint">Converted at fixed approximate rates for display only. The diagnosis model is
+      trained on Malaysian profiles, so treat scores outside Malaysia as a rough guide.</p>
+    </div>
     <div class="grid trust-inputs">
       <label>Your name / shelter (optional) <input id="f_rescuer" type="text" placeholder="e.g. Aina — KL Cat Rescue"></label>
       <label>PetFinder.my profile or contact link (optional) <input id="f_contact" type="url" inputmode="url" placeholder="https://…"></label>
@@ -160,7 +178,7 @@
   <section class="card" id="cheer">
     <h2>6 · Cheer wall</h2>
     <p class="hint">Cheers show sponsors which pets people care about. In this demo design,
-    <strong>100 verified cheers unlock a RM50 sponsor match</strong> for this pet.</p>
+    <strong>100 verified cheers unlock a sponsor match</strong> for this pet.</p>
     <div class="cheer-row">
       <button class="primary" id="cheerBtn" type="button">💛 Cheer for this pet</button>
       <div class="cheer-count"><strong id="cheerCount">0</strong><span>verified cheers</span></div>
@@ -192,6 +210,10 @@
           <code>navigator.webdriver</code> signals; production re-verifies server-side before sponsor funds move.</li>
         <li><strong>Money flow:</strong> donate buttons are a sandbox demo. In production they link to the
           shelter's own DuitNow QR / FPX / eWallet page — funds go directly to the shelter.</li>
+        <li><strong>PWA:</strong> installable (Add to Home Screen); a service worker caches the app and the
+          AI model, so repeat visits are fast and diagnosis works offline.</li>
+        <li><strong>Currencies:</strong> RM/USD/SGD/IDR/THB/PHP display pack at fixed approximate rates;
+          goals are still set in RM. The model itself is Malaysia-trained — a stated limit, not hidden.</li>
         <li><strong>Scope:</strong> Malaysia first; localisable for Southeast Asia with local data, currency and language packs.</li>
       </ul>
     </details>
@@ -204,6 +226,6 @@
 </main>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
