@@ -8,8 +8,8 @@ GitHub Pages에서 내려받는 파일만 집계. ONNX Runtime WASM은 jsDelivr 
 
 | 파일 | 원본 | gzip 전송량 |
 |---|---|---|
-| index.html | 17,941 B | 6,255 B |
-| app.js | 68,730 B | 22,461 B |
+| index.html | 17,910 B | 6,242 B |
+| app.js | 68,988 B | 22,550 B |
 | styles.css | 12,086 B | 3,484 B |
 | model_meta.json | 30,201 B | 7,369 B |
 | model.onnx.b64.part01~06 | 5,104,901 B | 754,207 B |

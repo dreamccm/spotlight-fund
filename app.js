@@ -26,9 +26,10 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
    (which would make encodeURIComponent throw on share links). */
 const sliceCP = (t, n) => [...String(t)].slice(0, n).join("");
 const ageLabel = m => m <= 0 ? "under 1 month old"
-  : m < 12 ? `${m}-month-old`
+  : m < 24 ? `${m}-month-old`
   : m % 12 === 0 ? `${m / 12}-year-old`
   : `${Math.floor(m / 12)}-year-${m % 12}-month-old`;
+const agePhrase = m => m <= 0 ? ageLabel(m) : "a " + ageLabel(m);
 
 const PRESETS = [
   { emoji: "🐕", name: "Brownie", blurb: "9-month mixed-breed boy, 1 photo, short description — a classic spotlight candidate.",
@@ -119,7 +120,7 @@ function fillSelect(el, items, valueKey, labelKey, extra) {
 }
 const QUICK_BREEDS = { 1: [307, 141, 109, 103, 179], 2: [266, 265, 264, 299, 292] };
 function refreshBreeds() {
-  const type = Number($("f_type").value);
+  const type = Number($("f_type").value) === 2 ? 2 : 1;
   const breeds = META.breeds.filter(b => b.Type === type)
     .sort((a, b) => a.BreedName.localeCompare(b.BreedName));
   $("breedList").innerHTML = breeds.map(b => `<option value="${esc(b.BreedName)}"></option>`).join("");
@@ -190,7 +191,10 @@ function writeForm(p) {
     color1: 1, color2: 0, color3: 0, size: 2, fur: 1, health: 1, vacc: 3, deworm: 3,
     ster: 3, qty: 1, fee: 0, state: 41326, photos: 0, videos: 0, desc: "" }, p);
   if (p.desc === undefined && p.description !== undefined) p.desc = p.description;
-  $("f_name").value = p.name || ""; $("f_type").value = p.type; refreshBreeds();
+  // Sanitise restored drafts: unknown codes must not break breed refresh.
+  p.type = p.type === 2 ? 2 : 1;
+  p.name = sliceCP(p.name || "", 60); p.desc = sliceCP(p.desc || "", 5000);
+  $("f_name").value = p.name; $("f_type").value = p.type; refreshBreeds();
   const set = (id, v) => { $(id).value = (v === undefined || v === null) ? "" : v; };
   set("f_age", p.age); set("f_gender", p.gender); setBreedInput("f_breed1", p.breed1); setBreedInput("f_breed2", p.breed2);
   set("f_color1", p.color1); set("f_color2", p.color2); set("f_color3", p.color3);
@@ -468,7 +472,7 @@ function renderFundraiser(p, spotlight) {
     ${trustBadgesHtml()}
     ${photoHtml}
     <h3>🔦 Spotlight Fund for ${esc(name)}</h3>
-    <p>${esc(name)} is a ${ageLabel(p.age)} ${esc(breedName(p.breed1, p.type))} ${species}${qty > 1 ? ` (listing of ${qty} pets)` : ""} in ${esc(stateName(p.state))} who is
+    <p>${esc(name)} is ${agePhrase(p.age)} ${esc(breedName(p.breed1, p.type))} ${species}${qty > 1 ? ` (listing of ${qty} pets)` : ""} in ${esc(stateName(p.state))} who is
     still waiting for a forever home. Your support covers ${esc(name)}'s care while the spotlight does its work —
     and if the adoption fee is covered, ${esc(name)}'s future family can say yes sooner.</p>
     <p class="culture-note">🤲 ${CULTURE_COPY}</p>
@@ -508,7 +512,7 @@ function renderFundraiser(p, spotlight) {
   const shareUrl = location.origin + location.pathname +
     `#pet=${encodeURIComponent(name)}&goal=${goal}&score=${spotlight}`;
   const shareText =
-    `🔦 ${name} needs a spotlight! This ${ageLabel(p.age)} ${breedName(p.breed1, p.type)} ${species} in ` +
+    `🔦 ${name} needs a spotlight! This ${agePhrase(p.age)} ${breedName(p.breed1, p.type)} ${species} in ` +
     `${stateName(p.state)} is waiting for a forever home. Chip in ${money(5)} to help with care and the adoption fee, ` +
     `or share to help ${name} be seen. You can help with care costs from home — no need to visit or adopt. 🐾 #SpotlightFund #AdoptDontShop`;
   $("shareText").value = shareText;
