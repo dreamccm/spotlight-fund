@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 <header class="hero">
@@ -71,9 +71,11 @@
         <div class="grid">
           <label>Main breed — type to search
             <input id="f_breed1" list="breedList" placeholder="Start typing, e.g. Mixed…" autocomplete="off">
+            <span class="breed-note" id="f_breed1Note" role="status" aria-live="polite"></span>
             <span class="quick-row" id="breedQuick" aria-label="Common breeds"></span></label>
           <label>Second breed (optional) — type to search
-            <input id="f_breed2" list="breedList" placeholder="Leave blank if none" autocomplete="off"></label>
+            <input id="f_breed2" list="breedList" placeholder="Leave blank if none" autocomplete="off">
+            <span class="breed-note" id="f_breed2Note" role="status" aria-live="polite"></span></label>
           <datalist id="breedList"></datalist>
           <label>Main colour <select id="f_color1"></select></label>
           <label>Second colour <select id="f_color2"></select></label>
@@ -189,7 +191,7 @@
         <div class="progress" role="progressbar" aria-label="Cheers toward sponsor match" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="cheerProgress"><div id="cheerBar" style="width:0%"></div></div>
         <p class="fineprint" id="cheerGoalText">100 cheers to unlock the RM50 sponsor match (demo design — no real sponsor yet).</p>
       </div>
-      <input type="text" id="hp_field" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+      <input type="text" id="hp_field" name="website" tabindex="-1" autocomplete="off" class="hp" aria-label="Leave this field empty">
     </div>
     <div id="botReport" class="bot-report"></div>
   </section>
@@ -209,13 +211,15 @@
         <li><strong>Honesty:</strong> improvement cards show <em>predicted</em> change from counterfactual
           inputs, not proven cause and effect. Health-treatment correlations are selection effects and are
           never used as advice.</li>
-        <li><strong>Cheer anti-abuse:</strong> client-side rate limiting, honeypot field, interaction and
-          <code>navigator.webdriver</code> signals; production re-verifies server-side before sponsor funds move.</li>
+        <li><strong>Cheer anti-abuse:</strong> client-side rate limiting (blocked attempts count too),
+          honeypot field, real-interaction and dwell-time checks, and
+          <code>navigator.webdriver</code> signal; production re-verifies server-side before sponsor funds move.</li>
         <li><strong>Money flow:</strong> donate buttons are a sandbox demo. In production they link to the
           shelter's own DuitNow QR / FPX / eWallet page — funds go directly to the shelter.</li>
         <li><strong>Supply chain:</strong> the ONNX Runtime loader script is pinned with an SRI
           integrity hash; its WASM binaries are runtime-fetched (SRI not applicable), version-pinned
-          and service-worker cached after first load.</li>
+          and service-worker cached after first load. The reassembled AI model is verified against
+          its SHA-256 hash in the browser before it runs.</li>
         <li><strong>PWA:</strong> installable (Add to Home Screen); a service worker caches the app and the
           AI model, so repeat visits are fast and diagnosis works offline.</li>
         <li><strong>Currencies:</strong> RM/USD/SGD/IDR/THB/PHP display pack at fixed approximate rates;
@@ -236,6 +240,6 @@
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js"
   integrity="sha384-6hgW9I+eQKl5CrHLstudPd4L3E2eTYHm+qNKvf4pI+RZnfBJILOHAiaalHV+trgG"
   crossorigin="anonymous"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

@@ -124,6 +124,25 @@ function refreshBreeds() {
 }
 function setBreedInput(id, breedId) {
   $(id).value = breedId ? breedName(breedId) : "";
+  updateBreedNote(id);
+}
+/* Show whether the typed breed text actually matched a breed, so a partial
+   or unknown entry never silently falls back to the default breed. */
+function updateBreedNote(id) {
+  const note = $(id + "Note");
+  if (!note || !META) return;
+  const type = Number($("f_type").value);
+  const text = $(id).value.trim().toLowerCase();
+  if (!text) { note.textContent = ""; return; }
+  const exact = META.breeds.find(b => b.Type === type && b.BreedName.toLowerCase() === text);
+  if (exact) { note.textContent = "✓ " + exact.BreedName; return; }
+  const partial = META.breeds.filter(b => b.Type === type && b.BreedName.toLowerCase().includes(text));
+  const fallback = type === 2 ? "Domestic Short Hair" : "Mixed Breed";
+  note.textContent = partial.length === 1
+    ? "✓ matched: " + partial[0].BreedName
+    : partial.length > 1
+      ? `⚠️ ${partial.length} breeds match — please pick one from the list (using ${fallback} for now)`
+      : `⚠️ No breed matches that text (using ${fallback} for now)`;
 }
 function breedIdFromInput(id) {
   const type = Number($("f_type").value);
@@ -136,11 +155,15 @@ function breedIdFromInput(id) {
 }
 function readForm() {
   const n = id => Number($(id).value);
-  return { name: $("f_name").value, type: n("f_type"), age: n("f_age"), gender: n("f_gender"),
+  // Clamp to the ranges shown in the form: presets/Apply/draft restore bypass
+  // native min/max validation, and out-of-range values distort the goal maths.
+  const clamp = (v, lo, hi, dflt) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt;
+  return { name: $("f_name").value, type: n("f_type"), age: clamp(n("f_age"), 0, 240, 0), gender: n("f_gender"),
     breed1: breedIdFromInput("f_breed1"), breed2: breedIdFromInput("f_breed2"), color1: n("f_color1"), color2: n("f_color2"),
     color3: n("f_color3"), size: n("f_size"), fur: n("f_fur"), health: n("f_health"),
-    vacc: n("f_vacc"), deworm: n("f_deworm"), ster: n("f_ster"), qty: n("f_qty"),
-    fee: n("f_fee"), state: n("f_state"), photos: n("f_photos"), videos: n("f_videos"),
+    vacc: n("f_vacc"), deworm: n("f_deworm"), ster: n("f_ster"), qty: clamp(n("f_qty"), 1, 20, 1),
+    fee: clamp(n("f_fee"), 0, 5000, 0), state: n("f_state"),
+    photos: clamp(n("f_photos"), 0, 30, 0), videos: clamp(n("f_videos"), 0, 10, 0),
     desc: $("f_desc").value };
 }
 function writeForm(p) {
@@ -162,11 +185,11 @@ function writeForm(p) {
 function updateWordCount() {
   const w = $("f_desc").value.split(/\s+/).filter(x => x).length;
   const el = $("wordCount");
-  el.textContent = w === 0 ? "(no story yet — 50–150 words works best)"
-    : w < 50 ? `(${w} words — add a little more story, 50–150 is best)`
-    : w <= 150 ? `(${w} words — good length ✓)`
-    : `(${w} words — a bit long, 50–150 is best)`;
-  el.className = "wordcount " + (w >= 50 && w <= 150 ? "wc-good" : w === 0 ? "wc-bad" : "wc-warn");
+  el.textContent = w === 0 ? "(no story yet — 50–200 words works best)"
+    : w < 50 ? `(${w} words — add a little more story, 50–200 is best)`
+    : w <= 200 ? `(${w} words — good length, 50–200 ✓)`
+    : `(${w} words — a bit long, 50–200 is best)`;
+  el.className = "wordcount " + (w >= 50 && w <= 200 ? "wc-good" : w === 0 ? "wc-bad" : "wc-warn");
   updateFormNotice();
 }
 function updateFormNotice() {
@@ -234,7 +257,7 @@ async function diagnose(scroll = true) {
     "Profiles with no photo stayed unadopted 100+ days 62.5% of the time, vs 25.7% with 4–5 photos.",
     q => { q.photos = 5; }, "photos");
   const words = p.desc.split(/\s+/).filter(x => x).length;
-  if (words < 50) await tryFix("✍️ Tell a fuller story (50–150 words)", "2 minutes · writing",
+  if (words < 50) await tryFix("✍️ Tell a fuller story (50–200 words)", "2 minutes · writing",
     "Add age/story, training, food & living details and a contact method — profiles mentioning these waited less.",
     q => { q.desc = (q.desc + " " + (q.name || "This pet") + " is " + q.age +
       " months old, litter trained and eats kibbles well at home. Friendly and good with children. " +
@@ -263,7 +286,7 @@ async function diagnose(scroll = true) {
   const item = (ok, text) => `<li>${ok ? "✅" : "⬜"} ${text}</li>`;
   $("checklist").innerHTML =
     item(p.photos >= 4, `4–5 photos (now ${p.photos})`) +
-    item(words >= 50 && words <= 200, `Description 50–150 words (now ${words})`) +
+    item(words >= 50 && words <= 200, `Description 50–200 words (now ${words})`) +
     item(tf.kw_age_story_has, "Age / life story mentioned") +
     item(tf.kw_training_has, "Training status mentioned (litter, leash…)") +
     item(tf.kw_food_living_has, "Food & living situation mentioned") +
@@ -289,17 +312,35 @@ async function applySuggestion(action) {
   else if (action === "name") { $("profile").scrollIntoView({ behavior: "smooth" }); $("f_name").focus(); return; }
   else if (action === "desc") {
     const ta = $("f_desc");
-    if (!ta.value.includes("litter trained")) {
-      ta.value = (ta.value + " " + name + " is " + ($("f_age").value || "?") +
-        " months old, litter trained and eats kibbles well at home. Friendly and good with children. " +
-        "Vaccinated and healthy. Please whatsapp us to adopt!").trim();
-      toast("✍️ Story template added — please edit it so it is true for this pet.");
+    if (!ta.value.includes("[Training:")) {
+      // Bracket placeholders only: never insert health/training claims that
+      // may not be true for this pet.
+      ta.value = (ta.value + " " + name + " is [age] months old. " +
+        "[Training: e.g. litter trained / leash trained / still learning]. " +
+        "[Food: e.g. eats kibbles well]. [Home: e.g. indoor, apartment-friendly]. " +
+        "[Personality: e.g. friendly, good with children and other pets]. " +
+        "[Health: e.g. vaccinated / neutered / dewormed — only if true]. " +
+        "Please whatsapp [your number] to adopt!").trim();
+      toast("✍️ Story template added — replace every [bracket] with what is true for this pet.");
     }
     updateWordCount();
     $("profile").scrollIntoView({ behavior: "smooth" }); ta.focus();
   }
   isSample = false; saveDraft(); updateFormNotice();
   try { await diagnose(action !== "desc"); } catch (err) { toast("⚠️ " + err.message); }
+}
+
+/* Contact link: only a validated https:// URL becomes clickable; anything
+   else (javascript:, plain text) stays escaped text. */
+function contactHtml() {
+  const raw = $("f_contact").value.trim();
+  if (!raw) return "not added yet";
+  try {
+    const u = new URL(raw);
+    if (u.protocol === "https:")
+      return `<a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">${esc(raw)}</a>`;
+  } catch (e) { /* not a URL — show as text */ }
+  return esc(raw);
 }
 
 /* ---------------- fundraiser ---------------- */
@@ -337,7 +378,7 @@ function renderFundraiser(p, spotlight) {
       <summary>About this fundraiser</summary>
       <ul class="checklist">
         <li>🧑 Rescuer: <strong id="aboutRescuer">${esc($("f_rescuer").value.trim() || "not added yet")}</strong> · ${esc(stateName(p.state))}, Malaysia</li>
-        <li>🔗 Profile / contact: <span id="aboutContact">${esc($("f_contact").value.trim() || "not added yet")}</span></li>
+        <li>🔗 Profile / contact: <span id="aboutContact">${contactHtml()}</span></li>
         <li>🎯 Goal ${money(goal)} = adoption fee ${money(p.fee)}${sponsorCoversFee ? " (covered by sponsors, not the adopter)" : ""} + 2 months of food &amp; care at ~${money(monthlyCare)}/month, set by the rescuer. Extra funds stay with the shelter for other pets.</li>
         <li>📊 The score is an estimate from 14,993 historical Malaysian profiles (2018–2019). It is not a promise that ${esc(name)} will be adopted by a certain date.</li>
         <li>${isSample ? "🐾 This is a <strong>sample pet</strong> for trying the demo." : "🐾 This page was made from details the rescuer entered."}</li>
@@ -442,7 +483,15 @@ function renderSharedLanding(s) {
 /* ---------------- photo checker (canvas) ---------------- */
 function checkPhoto(file) {
   const img = new Image();
+  const tempURL = URL.createObjectURL(file);
+  img.onerror = () => {
+    URL.revokeObjectURL(tempURL);
+    $("photoMetrics").innerHTML =
+      `<p class="fineprint">⚠️ That file could not be read as a photo. Please pick a JPG or PNG image.</p>`;
+    toast("⚠️ That file is not a readable photo — please pick a JPG or PNG.");
+  };
   img.onload = () => {
+    URL.revokeObjectURL(tempURL);
     const c = $("photoCanvas"), ctx = c.getContext("2d");
     const scale = 256 / Math.max(img.width, img.height);
     c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
@@ -483,13 +532,14 @@ function checkPhoto(file) {
     $("photoPreview").classList.remove("hidden");
     if (lastProfile) renderFundraiser(lastProfile, Math.round(Math.min(Math.max(lastPred || 0, 0), 4) / 4 * 100));
   };
-  img.src = URL.createObjectURL(file);
+  img.src = tempURL;
 }
 
 /* ---------------- cheer + bot filter demo ---------------- */
 const pageStart = Date.now();
 let interacted = false, cheerCount = 0;
-const cheerTimes = [];
+const cheerTimes = [];        // counted cheers
+const cheerAttempts = [];     // every attempt, including blocked ones
 ["pointerdown", "keydown", "touchstart"].forEach(ev =>
   addEventListener(ev, () => { interacted = true; }, { passive: true }));
 
@@ -509,15 +559,25 @@ function cheer() {
   const now = Date.now();
   const signals = [];
   let blocked = null;
-  if ($("hp_field").value !== "") blocked = "honeypot field filled (bots auto-fill hidden fields)";
+  const dwellMs = now - pageStart;
   const recent = cheerTimes.filter(t => now - t < 10000);
+  const recentAttempts = cheerAttempts.filter(t => now - t < 10000);
+  cheerAttempts.push(now);   // blocked attempts count toward the limit too
+  if ($("hp_field").value !== "") blocked = "honeypot field filled (bots auto-fill hidden fields)";
   if (recent.length >= 5) blocked = "rate limit: more than 5 cheers in 10 seconds";
+  if (recentAttempts.length >= 8) blocked = "rate limit: too many attempts in 10 seconds";
   if (cheerTimes.length && now - cheerTimes[cheerTimes.length - 1] < 250)
     blocked = "inhuman click speed (<250 ms between cheers)";
-  signals.push(`time on page: ${((now - pageStart) / 1000).toFixed(1)}s`);
+  // Interaction + dwell are decision inputs, not just display: a cheer with
+  // no pointer/key/touch interaction in the first seconds is script-like.
+  if (!interacted && dwellMs < 5000)
+    blocked = blocked || "no real interaction (pointer/key/touch) seen yet";
+  if (dwellMs < 1000)
+    blocked = blocked || "cheered within 1 second of page load";
+  signals.push(`time on page: ${(dwellMs / 1000).toFixed(1)}s`);
   signals.push(`real interaction seen: ${interacted ? "yes" : "no"}`);
   signals.push(`automation flag (navigator.webdriver): ${navigator.webdriver ? "YES" : "no"}`);
-  signals.push(`cheers in last 10s: ${recent.length}`);
+  signals.push(`cheers in last 10s: ${recent.length}, attempts: ${recentAttempts.length + 1}`);
   if (navigator.webdriver) blocked = blocked || "browser reports automation (webdriver)";
   if (blocked) {
     $("botReport").innerHTML = `<span class="blocked">🚫 That cheer was not counted — it looked automated. Please tap at a normal speed.</span>
@@ -565,7 +625,12 @@ async function copyText(text, msg) {
 }
 
 function saveDraft() {
-  try { localStorage.setItem("spotlight-draft", JSON.stringify(readForm())); } catch (e) { /* ignore */ }
+  try {
+    localStorage.setItem("spotlight-draft", JSON.stringify({
+      ...readForm(), __sample: isSample,
+      rescuer: $("f_rescuer").value, contact: $("f_contact").value,
+    }));
+  } catch (e) { /* ignore */ }
 }
 
 async function init() {
@@ -581,6 +646,7 @@ async function init() {
       toast("💱 Amounts now shown in " + currency + " (fixed approximate rate).");
     });
   }
+  renderCheerGoal();   // initial goal text in the stored currency, not hard-coded RM
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(err => console.warn("SW:", err));
   }
@@ -599,21 +665,34 @@ async function init() {
   document.querySelectorAll(".preset").forEach(btn =>
     btn.addEventListener("click", async () => {
       isSample = true;
-      writeForm(PRESETS[Number(btn.dataset.i)].profile);
+      writeForm(PRESETS[Number(btn.dataset.i)].profile); saveDraft();
       try { await diagnose(); } catch (err) { console.error(err); toast("⚠️ Diagnosis failed: " + err.message); }
     }));
   $("f_type").addEventListener("change", refreshBreeds);
+  ["f_breed1", "f_breed2"].forEach(id => $(id).addEventListener("input", () => updateBreedNote(id)));
   $("f_desc").addEventListener("input", updateWordCount);
   $("profileForm").addEventListener("submit", e => { e.preventDefault();
     diagnose().catch(err => { console.error(err); toast("⚠️ Diagnosis failed: " + err.message); }); });
   $("photoInput").addEventListener("change", e => {
     const files = [...e.target.files];
+    e.target.value = "";   // allow re-picking the same file later
     if (!files.length) return;
+    const images = files.filter(f => f.type.startsWith("image/") ||
+      /\.(jpe?g|png|gif|webp|heic|heif)$/i.test(f.name));
+    if (!images.length) {
+      $("photoMetrics").innerHTML =
+        `<p class="fineprint">⚠️ No photo found in that selection. Please pick JPG or PNG images.</p>`;
+      toast("⚠️ That was not a photo — please pick JPG or PNG images.");
+      return;
+    }
+    if (images.length < files.length)
+      toast(`⚠️ ${files.length - images.length} file(s) were not photos and were skipped.`);
     const cur = Number($("f_photos").value) || 0;
-    const next = Math.max(cur, files.length);
-    if (next !== cur) { $("f_photos").value = next; updateFormNotice(); saveDraft();
-      toast(`📸 Photo count updated to ${next}.`); }
-    checkPhoto(files[0]);
+    const next = Math.min(30, cur + images.length);   // accumulate across uploads
+    $("f_photos").value = next; updateFormNotice();
+    isSample = false; saveDraft();
+    toast(`📸 Photo count updated to ${next}.`);
+    checkPhoto(images[0]);
   });
   $("cheerBtn").addEventListener("click", cheer);
   $("copyShareBtn").addEventListener("click", () => copyText($("shareText").value, "Share text copied ✓"));
@@ -626,7 +705,8 @@ async function init() {
   ["f_rescuer", "f_contact"].forEach(id => $(id).addEventListener("input", () => {
     const r = $("aboutRescuer"), c = $("aboutContact");
     if (r) r.textContent = $("f_rescuer").value.trim() || "not added yet";
-    if (c) c.textContent = $("f_contact").value.trim() || "not added yet";
+    if (c) c.innerHTML = contactHtml();
+    saveDraft();
   }));
   $("f_name").addEventListener("input", e => { updateCheerName(e.target.value); updateFormNotice(); });
   ["f_photos", "f_age", "f_fee"].forEach(id => $(id).addEventListener("input", updateFormNotice));
@@ -636,7 +716,12 @@ async function init() {
   let restored = false;
   try {
     const draft = JSON.parse(localStorage.getItem("spotlight-draft") || "null");
-    if (draft && (draft.name || draft.desc)) { writeForm(draft); restored = true; isSample = false; }
+    if (draft && (draft.name || draft.desc)) {
+      writeForm(draft); restored = true;
+      isSample = draft.__sample === true;   // a saved sample stays a sample
+      if (draft.rescuer) $("f_rescuer").value = draft.rescuer;
+      if (draft.contact) $("f_contact").value = draft.contact;
+    }
   } catch (e) { /* private mode etc. */ }
   if (!restored) writeForm(PRESETS[0].profile);
   // Shared link (#pet=&goal=&score=): show that pet's page immediately,
@@ -670,6 +755,17 @@ async function init() {
     const bin = atob(b64.replace(/\s/g, ""));
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    // Integrity: verify the reassembled model against its known SHA-256
+    // before running it (detects corrupted/tampered model parts).
+    const MODEL_SHA256 = "4a2ac6542bcbea5582d7e24565c409b552919e987c35368050cdc5dda1af49a3";
+    if (crypto && crypto.subtle && crypto.subtle.digest) {
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const hex = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+      if (hex !== MODEL_SHA256)
+        throw new Error("AI model integrity check failed — please reload the page");
+    } else {
+      console.warn("crypto.subtle unavailable; model integrity check skipped");
+    }
     $("modelStatus").textContent = "Step 3 of 3: starting the AI on your phone…";
     session = await Promise.race([
       ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] }),

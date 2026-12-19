@@ -1,10 +1,18 @@
 "use strict";
 /* Spotlight Fund service worker: cache the app shell + AI model so repeat
-   visits load fast and the diagnosis works offline. Versioned cache. */
-const CACHE = "spotlight-fund-v6";
+   visits load fast and the diagnosis works offline.
+
+   Update strategy (so a new deploy is not stuck behind the cache):
+   - Page shell (navigations, index.html, app.js, styles.css, manifest):
+     network-first, falling back to cache when offline. A fresh deploy is
+     picked up on the next visit, not the one after.
+   - Model parts, metadata, icons, CDN runtime: stale-while-revalidate —
+     served from cache immediately, refreshed in the background.
+   Bump CACHE and the ?v= query in index.html/CORE together on each deploy. */
+const CACHE = "spotlight-fund-v7";
 const CORE = [
-  "./", "./index.html", "./styles.css?v=6", "./app.js?v=6",
-  "./model_meta.json", "./manifest.webmanifest", "./icon.svg", "./og.svg",
+  "./", "./index.html", "./styles.css?v=7", "./app.js?v=7",
+  "./model_meta.json", "./manifest.webmanifest", "./icon.svg",
   "./og.png", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png",
   "./model/model.onnx.b64.part01", "./model/model.onnx.b64.part02",
   "./model/model.onnx.b64.part03", "./model/model.onnx.b64.part04",
@@ -29,22 +37,41 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+function putInCache(req, res) {
+  if (res && (res.ok || res.type === "opaque")) {
+    const copy = res.clone();
+    caches.open(CACHE).then((cache) => cache.put(req, copy));
+  }
+  return res;
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   const isCDN = url.hostname === "cdn.jsdelivr.net";   // ONNX Runtime script + WASM
   if (url.origin !== self.location.origin && !isCDN) return;
+
+  const isShell = req.mode === "navigate" ||
+    /\/(index\.html|app\.js|styles\.css|manifest\.webmanifest)$/.test(url.pathname);
+
+  if (isShell && !isCDN) {
+    // Network-first: fresh deploys win; cache is the offline fallback.
+    event.respondWith(
+      fetch(req)
+        .then((res) => putInCache(req, res))
+        .catch(() => caches.match(req, { ignoreSearch: true })
+          .then((hit) => hit || caches.match("./index.html")))
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for model/metadata/icons/CDN runtime.
   event.respondWith(
-    caches.match(req, { ignoreSearch: false }).then((hit) => {
-      const network = fetch(req).then((res) => {
-        if (res && (res.ok || res.type === "opaque")) {
-          const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put(req, copy));
-        }
-        return res;
-      }).catch(() => hit);
-      // cache-first for speed/offline; refresh in the background
+    caches.match(req).then((hit) => {
+      const network = fetch(req)
+        .then((res) => putInCache(req, res))
+        .catch(() => hit);
       return hit || network;
     })
   );

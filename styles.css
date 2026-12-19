@@ -109,7 +109,8 @@ footer{color:var(--muted);font-size:.92rem;text-align:center;padding:10px 20px 3
 .wordcount.wc-bad{color:var(--bad);font-weight:700}
 .form-notice{background:#fef3c7;border:1px solid #f59e0b;color:#78350f;border-radius:10px;padding:11px 14px;margin:16px 0 0;font-size:.95rem}
 .quick-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:2px}
-.quick-chip{background:#fff3e0;color:var(--accent2);border:1px solid var(--accent);border-radius:999px;padding:7px 12px;min-height:40px;font-size:.88rem;font-weight:700}
+.quick-chip{background:#fff3e0;color:var(--accent2);border:1px solid var(--accent);border-radius:999px;padding:7px 12px;min-height:44px;font-size:.88rem;font-weight:700}
+.breed-note{font-size:.85rem;color:var(--muted);font-weight:600}
 .apply-btn{margin-top:10px;min-height:44px;padding:9px 16px}
 .trust-inputs{margin-bottom:14px}
 .about-fund{margin-top:14px;border-top:1px dashed var(--line);padding-top:8px}
