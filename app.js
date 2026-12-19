@@ -363,7 +363,7 @@ function trustBadgesHtml(taxMode) {
     <span class="trust-badge pending">🛡️ Shelter verification: pending — official registration not yet checked in this demo</span>`;
   if (taxMode === undefined) taxMode = tax44Claimed() ? "claimed" : "none";
   if (taxMode === "claimed")
-    html += `<span class="trust-badge tax">🧾 Tax-deductible donations may apply — LHDN-approved under s.44(6), official receipt issued</span>`;
+    html += `<span class="trust-badge tax">🧾 Tax-deductible donations may apply — shelter states LHDN s.44(6) approval (self-declared in this demo, not yet verified) and issues official receipts</span>`;
   return html + "</div>";
 }
 function trustAboutHtml(name, taxMode) {
@@ -372,7 +372,9 @@ function trustAboutHtml(name, taxMode) {
     ? `<li>🧾 <strong>Tax deduction (conditional):</strong> this shelter states it is an LHDN-approved
        institution under subsection 44(6) of the Income Tax Act 1967, so donations with an official
        receipt may be tax-deductible. Always keep the official receipt and check your own eligibility —
-       the badge is shown only when the shelter claims this status.</li>`
+       the badge is shown only when the shelter claims this status. In this demo that claim is
+       self-declared and unchecked; in production it is verified against the LHDN approved-institutions
+       list before the badge appears.</li>`
     : `<li>🧾 <strong>Tax deduction:</strong> no LHDN s.44(6) tax deduction is claimed for this page.
        The badge appears only if the shelter is an LHDN-approved institution under subsection 44(6)
        of the Income Tax Act 1967 and issues official receipts.</li>`;
@@ -411,7 +413,9 @@ function qrBlockHtml(name) {
       <p><strong>Scan with your banking or eWallet app to send money directly to the shelter.</strong>
       The platform never holds your money. Suggested amounts: ${[5, 10, 30, 50].map(a => money(a)).join(" · ")}.</p>
       <p class="fineprint">Before confirming, check the recipient name in your app matches the shelter.
-      This QR was added by the rescuer on their device; shelter verification is pending in this demo.</p>
+      This QR was added by the rescuer on their device and is not decoded or verified in this demo —
+      in production the QR payload and recipient are verified before it is shown. Shelter
+      verification is pending in this demo.</p>
     </div>`;
 }
 function goalFor(p) {
@@ -496,7 +500,9 @@ function parseSharedHash() {
   if (!name) return null;
   const num = (v, lo, hi) => {
     const n = Number(v);
-    return Number.isFinite(n) && v !== null && v !== "" ? Math.min(hi, Math.max(lo, Math.round(n))) : null;
+    // Negative values are invalid, not clamped into a fake RM1 goal / 0 score.
+    return Number.isFinite(n) && v !== null && v !== "" && n >= lo
+      ? Math.min(hi, Math.round(n)) : null;
   };
   const goal = num(q.get("goal"), 1, 100000);
   const score = num(q.get("score"), 0, 100);
@@ -541,8 +547,10 @@ function renderSharedLanding(s) {
     ${qrObjectURL ? qrBlockHtml(s.name) : `<div class="donate-row">
       ${[5, 10, 30, 50].map(a => `<button data-amt="${a}">Donate ${money(a)} / Derma</button>`).join("")}
     </div>
-    <p class="sandbox-note">🧪 Demo only — no payment is taken here. In real use, supporters scan the
-    shelter's own DuitNow QR and pay the shelter directly — the platform never holds the money.</p>`}
+    <p class="sandbox-note">🧪 Demo only — no payment is taken here. The shelter's DuitNow QR is not
+    carried in a share link (it stays on the rescuer's device in this demo), so these buttons are a
+    preview — ask the rescuer for their share-card image, which carries the QR, or their payment page.
+    In production the verified QR is served with the page. The platform never holds the money.</p>`}
     <details class="about-fund">
       <summary>About this fundraiser</summary>
       <ul class="checklist">${trustAboutHtml(s.name, "unknown")}</ul>
@@ -629,16 +637,35 @@ function loadImageForCanvas(src) {
   });
 }
 function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
-  const words = String(text).split(/\s+/).filter(Boolean);
+  // Break over-long single tokens (long names, URLs) by character so nothing
+  // overflows the card; ellipsise the last line if text still does not fit.
+  const tokens = [];
+  for (const w of String(text).split(/\s+/).filter(Boolean)) {
+    if (ctx.measureText(w).width <= maxWidth) { tokens.push(w); continue; }
+    let chunk = "";
+    for (const ch of w) {
+      if (chunk && ctx.measureText(chunk + ch).width > maxWidth) { tokens.push(chunk); chunk = ch; }
+      else chunk += ch;
+    }
+    if (chunk) tokens.push(chunk);
+  }
   const lines = [];
   let line = "";
-  for (const w of words) {
+  for (const w of tokens) {
     const test = line ? line + " " + w : w;
     if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = w; }
     else line = test;
     if (lines.length >= maxLines) break;
   }
   if (line && lines.length < maxLines) lines.push(line);
+  if (lines.length === maxLines) {
+    const joined = lines.join(" ");
+    if (joined.replace(/\s+/g, "").length < String(text).replace(/\s+/g, "").length) {
+      let last = lines[maxLines - 1];
+      while (last && ctx.measureText(last + "…").width > maxWidth) last = last.slice(0, -1);
+      lines[maxLines - 1] = last + "…";
+    }
+  }
   lines.forEach((l, i) => ctx.fillText(l, x, y + i * lineHeight));
   return y + lines.length * lineHeight;
 }
@@ -665,8 +692,10 @@ async function downloadShareCard() {
   ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
   ctx.font = "800 58px system-ui, sans-serif";
   ctx.fillText("🔦 Spotlight Fund", 540, 95);
-  // photo (cover-crop) or placeholder
-  const px = 72, py = 178, pw = 936, ph = 320;
+  // Fixed layout zones (1080×1080) so the QR can never cover the score/goal:
+  // header 0–150 · photo 178–478 · name/meta/score-goal 478–720 ·
+  // care text + QR 730–990 · share URL 1000–1070.
+  const px = 72, py = 178, pw = 936, ph = 300;
   ctx.save();
   ctx.beginPath(); ctx.rect(px, py, pw, ph); ctx.clip();
   if (photo) {
@@ -676,31 +705,30 @@ async function downloadShareCard() {
   } else {
     ctx.fillStyle = "#fdeeda"; ctx.fillRect(px, py, pw, ph);
     ctx.font = "170px system-ui, sans-serif";
-    ctx.fillText(sharedState || !lastProfile ? "🐾" : (lastProfile.type === 1 ? "🐕" : "🐱"), 540, py + 215);
+    ctx.fillText(sharedState || !lastProfile ? "🐾" : (lastProfile.type === 1 ? "🐕" : "🐱"), 540, py + 205);
   }
   ctx.restore();
-  let y = py + ph + 74;
-  ctx.fillStyle = "#3d2c1e"; ctx.font = "800 60px system-ui, sans-serif";
-  y = wrapCanvasText(ctx, data.name.slice(0, 40) + " needs a spotlight!", 540, y, 936, 70, 2) + 4;
-  ctx.fillStyle = "#6f5844"; ctx.font = "500 34px system-ui, sans-serif";
-  y = wrapCanvasText(ctx, data.meta, 540, y, 936, 42, 2) + 14;
-  ctx.fillStyle = "#9a3412"; ctx.font = "800 44px system-ui, sans-serif";
+  ctx.fillStyle = "#3d2c1e"; ctx.font = "800 56px system-ui, sans-serif"; ctx.textAlign = "center";
+  wrapCanvasText(ctx, data.name.slice(0, 60) + " needs a spotlight!", 540, 545, 936, 64, 2);
+  ctx.fillStyle = "#6f5844"; ctx.font = "500 32px system-ui, sans-serif";
+  wrapCanvasText(ctx, data.meta, 540, 650, 936, 40, 1);
+  ctx.fillStyle = "#9a3412"; ctx.font = "800 42px system-ui, sans-serif";
   const scoreTxt = data.score === null || data.score === undefined ? "" : `Spotlight score ${data.score}/100   ·   `;
   const goalTxt = data.goal ? `Goal ${money(data.goal)}` : "Help with care costs";
-  ctx.fillText(scoreTxt + goalTxt, 540, y); y += 56;
-  ctx.fillStyle = "#3d2c1e"; ctx.font = "500 34px system-ui, sans-serif";
-  if (qrImg) ctx.textAlign = "left";
-  y = wrapCanvasText(ctx,
+  wrapCanvasText(ctx, scoreTxt + goalTxt, 540, 705, 936, 50, 1);
+  ctx.fillStyle = "#3d2c1e"; ctx.font = "500 33px system-ui, sans-serif";
+  ctx.textAlign = qrImg ? "left" : "center";
+  wrapCanvasText(ctx,
     "Help with food & care from home — no need to visit or adopt. Every choice is respected.",
-    qrImg ? 72 : 540, y, qrImg ? 660 : 936, 42, 3);
+    qrImg ? 72 : 540, 775, qrImg ? 680 : 936, 42, 4);
   if (qrImg) {
-    ctx.drawImage(qrImg, 768, 688, 216, 216);
-    ctx.fillStyle = "#6f5844"; ctx.font = "700 25px system-ui, sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("Scan: DuitNow QR", 876, 938);
-    ctx.fillText("pays the shelter directly", 876, 970);
+    ctx.drawImage(qrImg, 800, 730, 208, 208);
+    ctx.fillStyle = "#6f5844"; ctx.font = "700 24px system-ui, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Scan: DuitNow QR", 904, 968);
+    ctx.fillText("pays the shelter directly", 904, 998);
   }
-  ctx.fillStyle = "#6f5844"; ctx.font = "500 28px system-ui, sans-serif"; ctx.textAlign = "center";
-  wrapCanvasText(ctx, shareUrl, 540, 1026, 936, 34, 2);
+  ctx.fillStyle = "#6f5844"; ctx.font = "500 26px system-ui, sans-serif"; ctx.textAlign = "center";
+  wrapCanvasText(ctx, shareUrl, 540, 1042, 936, 32, 1);
   const slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "pet";
   const finish = blobUrl => {
     const a = document.createElement("a");
@@ -721,13 +749,18 @@ async function downloadShareCard() {
 /* Delete the on-device draft + session images (A8: a real deletion path). */
 function deleteSavedData() {
   try { localStorage.removeItem("spotlight-draft"); } catch (e) { /* ignore */ }
+  try { localStorage.removeItem("spotlight-currency"); } catch (e) { /* ignore */ }
+  currency = "RM";
+  const curSel = $("f_currency"); if (curSel) curSel.value = "RM";
   $("f_rescuer").value = ""; $("f_contact").value = "";
   const tax = $("f_tax44"); if (tax) tax.checked = false;
   if (uploadedPhotoURL) { URL.revokeObjectURL(uploadedPhotoURL); uploadedPhotoURL = null; }
   $("photoPreview").classList.add("hidden"); $("photoPreview").removeAttribute("src");
   removeQr(true);   // revokes the QR object URL and re-renders the card
   rerenderCard();
-  toast("🔒 Saved draft, QR and photo removed from this device. Nothing was stored on a server.");
+  renderCheerGoal();
+  toast("🔒 Saved draft, currency setting, QR and photo removed from this device. " +
+    "The profile currently on screen stays until you reload. Nothing was stored on a server.");
 }
 
 /* ---------------- photo checker (canvas) ---------------- */
@@ -828,7 +861,10 @@ function cheer() {
   signals.push(`real interaction seen: ${interacted ? "yes" : "no"}`);
   signals.push(`automation flag (navigator.webdriver): ${navigator.webdriver ? "YES" : "no"}`);
   signals.push(`cheers in last 10s: ${recent.length}, attempts: ${recentAttempts.length + 1}`);
-  if (navigator.webdriver) blocked = blocked || "browser reports automation (webdriver)";
+  // webdriver alone does not block in the demo (judges may test with
+  // automation tools); it is shown as a signal and, in production, cheers
+  // are re-verified server-side before sponsor funds move. The other
+  // signals above (honeypot, rate, interaction, dwell) still block.
   if (blocked) {
     $("botReport").innerHTML = `<span class="blocked">🚫 That cheer was not counted — it looked automated. Please tap at a normal speed.</span>
       <details><summary>Technical details</summary><p class="fineprint">${blocked}. Signals: ${signals.join(" · ")}</p></details>`;

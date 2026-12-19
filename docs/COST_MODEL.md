@@ -13,7 +13,7 @@ GitHub Pages에서 내려받는 파일만 집계. ONNX Runtime WASM은 jsDelivr 
 | styles.css | 5,842 B | 1,969 B |
 | model_meta.json | 30,201 B | 7,369 B |
 | model.onnx.b64.part01~06 | 5,104,901 B | 754,207 B |
-| **합계 (첫 방문)** | **5,172,207 B** | **775,177 B ≈ 0.78 MB** |
+| **합계 (첫 방문)** | **5,172,207 B** | **775,177 B = 0.775 MB ≈ 0.78 MB** |
 
 - 추론은 100% 브라우저 내 실행(ONNX Runtime Web)이라 서버 추론 비용 $0.
 - 재방문 시 브라우저 캐시로 모델 재다운로드가 없어 전송량은 위 수치보다 적음(상한으로 사용).
@@ -49,4 +49,4 @@ GitHub Pages 무료 한도: 월 100 GB 소프트 한도, 사이트 1 GB
 
 ## 영문 요약 (English summary)
 
-> Spotlight Fund runs at effectively zero marginal cost. The entire system is a static site (0.78 MB gzipped on first visit, measured on the live deployment) with the adoption-speed model executing 100% in the visitor's browser via ONNX Runtime Web — there is no inference server, database, or paid API. At 1,000 monthly active users this is ~0.78 GB of bandwidth, under 1% of GitHub Pages' free 100 GB/month allowance, so operating cost is **$0 per 1,000 monthly active users**; even 100,000 MAU stays within the free tier. Because costs do not scale with usage, essentially every ringgit donated (minus payment processing fees) reaches the shelter: under a conservative assumption of 1% donor conversion at RM10 average, 1,000 MAU yields RM100/month at ~100% margin.
+> Spotlight Fund runs at effectively zero marginal cost. The entire system is a static site (0.775 MB, ≈0.78 MB, gzipped on first visit, measured on the live deployment) with the adoption-speed model executing 100% in the visitor's browser via ONNX Runtime Web — there is no inference server, database, or paid API. At 1,000 monthly active users this is ~0.78 GB of bandwidth, under 1% of GitHub Pages' free 100 GB/month allowance, so operating cost is **$0 per 1,000 monthly active users**; even 100,000 MAU stays within the free tier. Because costs do not scale with usage, essentially every ringgit donated (minus payment processing fees) reaches the shelter: under a conservative assumption of 1% donor conversion at RM10 average, 1,000 MAU yields RM100/month at ~100% margin.

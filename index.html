@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 <header class="hero">
@@ -158,7 +158,7 @@
     <p class="fineprint">🔒 Privacy by design: only the state is shown on the card — never an exact address or
       phone number. Please don't put your home address or personal phone number in the description either;
       share a profile/contact link you choose instead.
-      <button class="secondary small-btn" id="deleteDraftBtn" type="button">Delete my saved draft &amp; images on this device</button></p>
+      <button class="secondary small-btn" id="deleteDraftBtn" type="button">Delete my saved draft, settings &amp; images on this device</button></p>
     <article class="fund-card" id="fundCard"></article>
     <div class="share-row">
       <a class="share-btn whatsapp" id="whatsBtn" href="#" target="_blank" rel="noopener">💬 Share on WhatsApp / <span lang="ms">Kongsi</span></a>
@@ -229,8 +229,9 @@
           inputs, not proven cause and effect. Health-treatment correlations are selection effects and are
           never used as advice.</li>
         <li><strong>Cheer anti-abuse:</strong> client-side rate limiting (blocked attempts count too),
-          honeypot field, real-interaction and dwell-time checks, and
-          <code>navigator.webdriver</code> signal; production re-verifies server-side before sponsor funds move.</li>
+          honeypot field, real-interaction and dwell-time checks. The
+          <code>navigator.webdriver</code> automation flag is shown as a signal but does not block
+          on its own in this demo; production re-verifies server-side before sponsor funds move.</li>
         <li><strong>Money flow:</strong> a rescuer can add their shelter's own DuitNow QR image to the card;
           supporters scan it and pay the shelter directly — the platform never holds the money. Without a QR,
           donate buttons are a sandbox demo. Overflow, receipt-update, shelter-verification (pending in this
@@ -262,6 +263,6 @@
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js"
   integrity="sha384-6hgW9I+eQKl5CrHLstudPd4L3E2eTYHm+qNKvf4pI+RZnfBJILOHAiaalHV+trgG"
   crossorigin="anonymous"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
