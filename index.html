@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 <header class="hero">
@@ -53,7 +53,7 @@
     <h2>2 · Your pet</h2>
     <form id="profileForm" autocomplete="off">
       <div class="grid">
-        <label>Name <input id="f_name" type="text" placeholder="e.g. Brownie"></label>
+        <label>Name <input id="f_name" type="text" maxlength="60" placeholder="e.g. Brownie"></label>
         <label>Dog or cat?
           <select id="f_type"><option value="1">🐕 Dog</option><option value="2">🐱 Cat</option></select></label>
         <label>Age (months) <input id="f_age" type="number" inputmode="numeric" min="0" max="240" value="9"><span class="range-hint">0–240 months (0 = under 1 month)</span></label>
@@ -64,15 +64,17 @@
         <label>Adoption fee (RM) <input id="f_fee" type="number" inputmode="numeric" min="0" max="5000" value="0"><span class="range-hint">RM0–5,000 · 0 if free</span></label>
       </div>
       <label class="wide">About this pet <span class="wordcount" id="wordCount"></span>
-        <textarea id="f_desc" rows="5" placeholder="Tell their story: age, personality, training, food, home, how to contact you…"></textarea></label>
+        <textarea id="f_desc" rows="5" maxlength="5000" placeholder="Tell their story: age, personality, training, food, home, how to contact you…"></textarea></label>
 
       <details class="more-details">
         <summary>More details (optional) — breed, colour, health…</summary>
         <div class="grid">
-          <label>Main breed — type to search
-            <input id="f_breed1" list="breedList" placeholder="Start typing, e.g. Mixed…" autocomplete="off">
-            <span class="breed-note" id="f_breed1Note" role="status" aria-live="polite"></span>
-            <span class="quick-row" id="breedQuick" aria-label="Common breeds"></span></label>
+          <div class="breed-field">
+            <label>Main breed — type to search
+              <input id="f_breed1" list="breedList" placeholder="Start typing, e.g. Mixed…" autocomplete="off">
+              <span class="breed-note" id="f_breed1Note" role="status" aria-live="polite"></span></label>
+            <span class="quick-row" id="breedQuick" aria-label="Common breeds"></span>
+          </div>
           <label>Second breed (optional) — type to search
             <input id="f_breed2" list="breedList" placeholder="Leave blank if none" autocomplete="off">
             <span class="breed-note" id="f_breed2Note" role="status" aria-live="polite"></span></label>
@@ -139,9 +141,10 @@
       <p class="fineprint">Converted at fixed approximate rates for display only. The diagnosis model is
       trained on Malaysian profiles, so treat scores outside Malaysia as a rough guide.</p>
     </div>
+    <div class="rescuer-controls">
     <div class="grid trust-inputs">
-      <label>Your name / shelter (optional) <input id="f_rescuer" type="text" placeholder="e.g. Aina — KL Cat Rescue"></label>
-      <label>PetFinder.my profile or contact link (optional) <input id="f_contact" type="url" inputmode="url" placeholder="https://…"></label>
+      <label>Your name / shelter (optional) <input id="f_rescuer" type="text" maxlength="80" placeholder="e.g. Aina — KL Cat Rescue"></label>
+      <label>PetFinder.my profile or contact link (optional) <input id="f_contact" type="url" inputmode="url" maxlength="300" placeholder="https://…"></label>
     </div>
     <label class="checkbox-row"><input id="f_tax44" type="checkbox">
       <span>My shelter is an LHDN-approved institution under subsection 44(6) of the Income Tax Act 1967
@@ -159,6 +162,7 @@
       phone number. Please don't put your home address or personal phone number in the description either;
       share a profile/contact link you choose instead.
       <button class="secondary small-btn" id="deleteDraftBtn" type="button">Delete my saved draft, settings &amp; images on this device</button></p>
+    </div>
     <article class="fund-card" id="fundCard"></article>
     <div class="share-row">
       <a class="share-btn whatsapp" id="whatsBtn" href="#" target="_blank" rel="noopener">💬 Share on WhatsApp / <span lang="ms">Kongsi</span></a>
@@ -180,7 +184,7 @@
     <div class="photo-row">
       <div>
         <label class="upload-btn" for="photoInput">📸 Tap to add photos<br><span>You can pick more than one — the photo count updates for you</span></label>
-        <input type="file" id="photoInput" accept="image/*" multiple class="visually-hidden">
+        <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" multiple class="visually-hidden">
         <canvas id="photoCanvas" width="256" height="256" class="hidden"></canvas>
         <img id="photoPreview" alt="Your pet photo" class="hidden">
       </div>
@@ -263,6 +267,6 @@
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js"
   integrity="sha384-6hgW9I+eQKl5CrHLstudPd4L3E2eTYHm+qNKvf4pI+RZnfBJILOHAiaalHV+trgG"
   crossorigin="anonymous"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

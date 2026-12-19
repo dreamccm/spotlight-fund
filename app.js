@@ -22,6 +22,13 @@ try { currency = localStorage.getItem("spotlight-currency") || "RM"; } catch (e)
 if (!CURRENCIES[currency]) currency = "RM";
 const money = rm => CURRENCIES[currency].fmt(rm * CURRENCIES[currency].rate);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Slice by code point so emoji pairs are never split into lone surrogates
+   (which would make encodeURIComponent throw on share links). */
+const sliceCP = (t, n) => [...String(t)].slice(0, n).join("");
+const ageLabel = m => m <= 0 ? "under 1 month old"
+  : m < 12 ? `${m}-month-old`
+  : m % 12 === 0 ? `${m / 12}-year-old`
+  : `${Math.floor(m / 12)}-year-${m % 12}-month-old`;
 
 const PRESETS = [
   { emoji: "🐕", name: "Brownie", blurb: "9-month mixed-breed boy, 1 photo, short description — a classic spotlight candidate.",
@@ -108,7 +115,7 @@ async function predict(p) {
 /* ---------------- form helpers ---------------- */
 function fillSelect(el, items, valueKey, labelKey, extra) {
   el.innerHTML = (extra || "") + items.map(i =>
-    `<option value="${i[valueKey]}">${i[labelKey]}</option>`).join("");
+    `<option value="${esc(i[valueKey])}">${esc(i[labelKey])}</option>`).join("");
 }
 const QUICK_BREEDS = { 1: [307, 141, 109, 103, 179], 2: [266, 265, 264, 299, 292] };
 function refreshBreeds() {
@@ -124,7 +131,9 @@ function refreshBreeds() {
   $("f_breed2").value = "";
 }
 function setBreedInput(id, breedId) {
-  $(id).value = breedId ? breedName(breedId) : "";
+  const type = Number($("f_type").value);
+  const b = META && META.breeds.find(x => x.BreedID === breedId && x.Type === type);
+  $(id).value = b ? b.BreedName : "";
   updateBreedNote(id);
 }
 /* Show whether the typed breed text actually matched a breed, so a partial
@@ -148,7 +157,7 @@ function updateBreedNote(id) {
 function breedIdFromInput(id) {
   const type = Number($("f_type").value);
   const text = $(id).value.trim().toLowerCase();
-  if (!text) return 0;
+  if (!text) return id === "f_breed1" ? (type === 2 ? 266 : 307) : 0;
   const exact = META.breeds.find(b => b.Type === type && b.BreedName.toLowerCase() === text);
   if (exact) return exact.BreedID;
   const partial = META.breeds.filter(b => b.Type === type && b.BreedName.toLowerCase().includes(text));
@@ -156,16 +165,25 @@ function breedIdFromInput(id) {
 }
 function readForm() {
   const n = id => Number($(id).value);
-  // Clamp to the ranges shown in the form: presets/Apply/draft restore bypass
-  // native min/max validation, and out-of-range values distort the goal maths.
+  // Clamp/sanitise: presets/Apply/draft restore bypass native validation, and
+  // a stale or damaged draft must never feed NaN/unknown codes to the model.
   const clamp = (v, lo, hi, dflt) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt;
-  return { name: $("f_name").value, type: n("f_type"), age: clamp(n("f_age"), 0, 240, 0), gender: n("f_gender"),
-    breed1: breedIdFromInput("f_breed1"), breed2: breedIdFromInput("f_breed2"), color1: n("f_color1"), color2: n("f_color2"),
-    color3: n("f_color3"), size: n("f_size"), fur: n("f_fur"), health: n("f_health"),
-    vacc: n("f_vacc"), deworm: n("f_deworm"), ster: n("f_ster"), qty: clamp(n("f_qty"), 1, 20, 1),
-    fee: clamp(n("f_fee"), 0, 5000, 0), state: n("f_state"),
+  const pick = (v, allowed, dflt) => allowed.includes(v) ? v : dflt;
+  const type = pick(n("f_type"), [1, 2], 1);
+  const stateIds = META ? META.states.map(x => x.StateID) : [41326];
+  return { name: sliceCP($("f_name").value, 60), type, age: clamp(n("f_age"), 0, 240, 0),
+    gender: pick(n("f_gender"), [1, 2, 3], 1),
+    breed1: breedIdFromInput("f_breed1"), breed2: breedIdFromInput("f_breed2"),
+    color1: pick(n("f_color1"), [1, 2, 3, 4, 5, 6, 7], 1),
+    color2: pick(n("f_color2"), [0, 1, 2, 3, 4, 5, 6, 7], 0),
+    color3: pick(n("f_color3"), [0, 1, 2, 3, 4, 5, 6, 7], 0),
+    size: pick(n("f_size"), [1, 2, 3, 4], 2), fur: pick(n("f_fur"), [1, 2, 3], 1),
+    health: pick(n("f_health"), [1, 2, 3], 1),
+    vacc: pick(n("f_vacc"), [1, 2, 3], 3), deworm: pick(n("f_deworm"), [1, 2, 3], 3),
+    ster: pick(n("f_ster"), [1, 2, 3], 3), qty: clamp(n("f_qty"), 1, 20, 1),
+    fee: clamp(n("f_fee"), 0, 5000, 0), state: pick(n("f_state"), stateIds, 41326),
     photos: clamp(n("f_photos"), 0, 30, 0), videos: clamp(n("f_videos"), 0, 10, 0),
-    desc: $("f_desc").value };
+    desc: sliceCP($("f_desc").value, 5000) };
 }
 function writeForm(p) {
   p = Object.assign({ name: "", type: 1, age: 0, gender: 1, breed1: 307, breed2: 0,
@@ -205,9 +223,9 @@ function updateFormNotice() {
     el.classList.remove("hidden");
   } else el.classList.add("hidden");
 }
-function breedName(id) {
+function breedName(id, type) {
   const b = META.breeds.find(b => b.BreedID === id);
-  return b ? b.BreedName : "Mixed Breed";
+  return b ? b.BreedName : (type === 2 ? "Domestic Short Hair" : "Mixed Breed");
 }
 function stateName(id) {
   const s = META.states.find(s => s.StateID === id);
@@ -223,13 +241,17 @@ function bucketOf(raw) {
   return b;
 }
 
+let diagnoseSeq = 0;
 async function diagnose(scroll = true) {
+  const seq = ++diagnoseSeq;
   if (!session) { toast("AI model is still loading — one moment…"); return; }
   sharedState = null;   // a fresh diagnosis replaces any shared-link landing
+  document.body.classList.remove("shared-mode");
   const p = readForm();
   lastProfile = p;
   const eff = sponsorCoversFee ? { ...p, fee: 0 } : p;
   const raw = await predict(eff);
+  if (seq !== diagnoseSeq) return;   // a newer diagnosis superseded this one
   lastPred = raw;
   const bucket = bucketOf(raw);
   const spotlight = Math.round(Math.min(Math.max(raw, 0), 4) / 4 * 100);
@@ -260,9 +282,11 @@ async function diagnose(scroll = true) {
   const words = p.desc.split(/\s+/).filter(x => x).length;
   if (words < 50) await tryFix("✍️ Tell a fuller story (50–200 words)", "2 minutes · writing",
     "Add age/story, training, food & living details and a contact method — profiles mentioning these waited less.",
+    // Neutral story words only: never simulate health/training claims that
+    // may not be true for this pet (guardrail, notebook section 7).
     q => { q.desc = (q.desc + " " + (q.name || "This pet") + " is " + q.age +
-      " months old, litter trained and eats kibbles well at home. Friendly and good with children. " +
-      "Vaccinated and healthy. Please whatsapp us to adopt!").trim(); }, "desc");
+      " months old and waiting for a forever home. Friendly, gentle and good with family. " +
+      "Eats kibbles well at home. Please whatsapp us to adopt this sweet pet!").trim(); }, "desc");
   if (!p.name.trim()) await tryFix("🏷️ Give them a name", "1 minute",
     "Nameless profiles stayed unadopted 100+ days 34.5% of the time, vs 27.4% with a name.",
     q => { q.name = "Buddy"; }, "name");
@@ -272,12 +296,14 @@ async function diagnose(scroll = true) {
   if (p.fee > 0 && !sponsorCoversFee) await tryFix("💛 Let sponsors cover the fee", "No work — use the page below",
     `A ${money(p.fee)} fee can slow enquiries. Spotlight Fund lets supporters cover it instead of the adopter.`,
     q => { q.fee = 0; }, "fee");
+  if (seq !== diagnoseSeq) return;
   fixes.sort((a, b) => b.delta - a.delta);
-  const helpLabel = d => d >= 0.25 ? "Big help" : d >= 0.08 ? "Medium help" : d > 0.005 ? "Small help" : "Very small help";
+  const helpLabel = d => d >= 0.25 ? "Big help expected" : d >= 0.08 ? "Medium help expected"
+    : d > 0.005 ? "Small help expected" : "Little or no predicted change";
   $("fixGrid").innerHTML = fixes.length ? fixes.map((fx, i) => `
     <div class="fix reveal" style="animation-delay:${i * 70}ms"><strong>${fx.title}</strong>
       <span class="effort">${fx.effort}</span>
-      <span class="delta">${helpLabel(fx.delta)} expected</span>
+      <span class="delta">${helpLabel(fx.delta)}</span>
       <p>${fx.body}</p>
       <button type="button" class="secondary apply-btn" data-action="${fx.action}">Apply suggestion</button></div>`).join("")
     : `<div class="fix"><strong>🌟 Nothing major to fix</strong><p>This profile already covers the basics. Keep photos fresh and share it widely.</p></div>`;
@@ -300,7 +326,7 @@ async function diagnose(scroll = true) {
 
   document.querySelectorAll(".apply-btn").forEach(btn =>
     btn.addEventListener("click", () => applySuggestion(btn.dataset.action)));
-  updateCheerName(p.name);
+  setCheerPet(p.name);
   renderFundraiser(p, spotlight);
   if (scroll) $("results").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -338,8 +364,9 @@ function contactHtml() {
   if (!raw) return "not added yet";
   try {
     const u = new URL(raw);
+    if (u.username || u.password) return "link with embedded credentials — not shown for safety";
     if (u.protocol === "https:")
-      return `<a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">${esc(raw)}</a>`;
+      return `<a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">${esc(sliceCP(raw, 120))}</a>`;
   } catch (e) { /* not a URL — show as text */ }
   return esc(raw);
 }
@@ -419,15 +446,18 @@ function qrBlockHtml(name) {
     </div>`;
 }
 function goalFor(p) {
-  const monthlyCare = p.type === 1 ? 130 : 90;               // RM/month food+care estimate
-  return { monthlyCare, goal: Math.max(150, Math.round((p.fee + monthlyCare * 2) / 10) * 10) };
+  const monthlyCare = p.type === 1 ? 130 : 90;               // RM/month food+care estimate, per pet
+  const qty = Math.min(20, Math.max(1, p.qty || 1));
+  const careTotal = monthlyCare * qty;
+  return { monthlyCare, careTotal, qty,
+    goal: Math.max(150, Math.round((p.fee + careTotal * 2) / 10) * 10) };
 }
 
 /* ---------------- fundraiser ---------------- */
 function renderFundraiser(p, spotlight) {
   const name = p.name.trim() || "This pet";
   const species = p.type === 1 ? "dog" : "cat";
-  const { monthlyCare, goal } = goalFor(p);
+  const { monthlyCare, careTotal, qty, goal } = goalFor(p);
   const raised = 0;                                          // starts at zero — never fake progress
   const photoHtml = uploadedPhotoURL
     ? `<img class="fund-photo" src="${uploadedPhotoURL}" alt="Photo of ${esc(name)}">`
@@ -438,12 +468,12 @@ function renderFundraiser(p, spotlight) {
     ${trustBadgesHtml()}
     ${photoHtml}
     <h3>🔦 Spotlight Fund for ${esc(name)}</h3>
-    <p>${esc(name)} is a ${p.age}-month-old ${esc(breedName(p.breed1))} ${species} in ${esc(stateName(p.state))} who is
+    <p>${esc(name)} is a ${ageLabel(p.age)} ${esc(breedName(p.breed1, p.type))} ${species}${qty > 1 ? ` (listing of ${qty} pets)` : ""} in ${esc(stateName(p.state))} who is
     still waiting for a forever home. Your support covers ${esc(name)}'s care while the spotlight does its work —
     and if the adoption fee is covered, ${esc(name)}'s future family can say yes sooner.</p>
     <p class="culture-note">🤲 ${CULTURE_COPY}</p>
     <p class="fund-goal"><strong>${money(raised)}</strong> raised so far of <strong>${money(goal)}</strong> goal
-    <span class="fineprint">(adoption fee ${money(p.fee)} + 2 months of food &amp; care at ~${money(monthlyCare)}/month${currency !== "RM" ? "; converted from RM at a fixed approximate rate" : ""})</span></p>
+    <span class="fineprint">(adoption fee ${money(p.fee)} + 2 months of food &amp; care at ~${money(careTotal)}/month${qty > 1 ? ` for ${qty} pets` : ""}${currency !== "RM" ? "; converted from RM at a fixed approximate rate" : ""})</span></p>
     <div class="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="${goal}" aria-label="Fundraising progress"><div style="width:0%"></div></div>
     ${qrObjectURL ? qrBlockHtml(name) : `
     <div class="donate-mode" role="group" aria-label="Donation type">
@@ -461,7 +491,7 @@ function renderFundraiser(p, spotlight) {
       <ul class="checklist">
         <li>🧑 Rescuer: <strong id="aboutRescuer">${esc($("f_rescuer").value.trim() || "not added yet")}</strong> · ${esc(stateName(p.state))}, Malaysia</li>
         <li>🔗 Profile / contact: <span id="aboutContact">${contactHtml()}</span></li>
-        <li>🎯 Goal ${money(goal)} = adoption fee ${money(p.fee)}${sponsorCoversFee ? " (covered by sponsors, not the adopter)" : ""} + 2 months of food &amp; care at ~${money(monthlyCare)}/month, set by the rescuer.</li>
+        <li>🎯 Goal ${money(goal)} = adoption fee ${money(p.fee)}${sponsorCoversFee ? " (covered by sponsors, not the adopter)" : ""} + 2 months of food &amp; care at ~${money(careTotal)}/month${qty > 1 ? ` (${money(monthlyCare)} × ${qty} pets)` : ""}, set by the rescuer.</li>
         <li>📊 The score is an estimate from 14,993 historical Malaysian profiles (2018–2019). It is not a promise that ${esc(name)} will be adopted by a certain date.</li>
         <li>${isSample ? "🐾 This is a <strong>sample pet</strong> for trying the demo." : "🐾 This page was made from details the rescuer entered."}</li>
         ${trustAboutHtml(name)}
@@ -478,7 +508,7 @@ function renderFundraiser(p, spotlight) {
   const shareUrl = location.origin + location.pathname +
     `#pet=${encodeURIComponent(name)}&goal=${goal}&score=${spotlight}`;
   const shareText =
-    `🔦 ${name} needs a spotlight! This ${p.age}-month-old ${breedName(p.breed1)} ${species} in ` +
+    `🔦 ${name} needs a spotlight! This ${ageLabel(p.age)} ${breedName(p.breed1, p.type)} ${species} in ` +
     `${stateName(p.state)} is waiting for a forever home. Chip in ${money(5)} to help with care and the adoption fee, ` +
     `or share to help ${name} be seen. You can help with care costs from home — no need to visit or adopt. 🐾 #SpotlightFund #AdoptDontShop`;
   $("shareText").value = shareText;
@@ -496,7 +526,7 @@ function parseSharedHash() {
   if (!location.hash || location.hash.length < 2) return null;
   let q;
   try { q = new URLSearchParams(location.hash.slice(1)); } catch (e) { return null; }
-  const name = (q.get("pet") || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60);
+  const name = sliceCP((q.get("pet") || "").replace(/[\u0000-\u001f\u007f]/g, "").trim(), 60);
   if (!name) return null;
   const num = (v, lo, hi) => {
     const n = Number(v);
@@ -512,6 +542,7 @@ function parseSharedHash() {
 
 function renderSharedLanding(s) {
   sharedState = s;
+  document.body.classList.add("shared-mode");   // hide rescuer-only controls from donors
   const level = s.score === null ? "needs a spotlight"
     : s.score >= 70 ? "Needs spotlight most" : s.score >= 55 ? "Needs a little more spotlight" : "Already shining";
   $("results").classList.remove("hidden"); reveal($("results"));
@@ -569,7 +600,7 @@ function renderSharedLanding(s) {
   $("fbBtn").href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(shareUrl) +
     "&quote=" + encodeURIComponent(shareText);
   $("copyLinkBtn").dataset.url = shareUrl;
-  updateCheerName(s.name);
+  setCheerPet(s.name);
 }
 
 /* ---------------- DuitNow QR upload (A3) ----------------
@@ -606,6 +637,10 @@ function handleQrFile(file) {
   const img = new Image();
   img.onerror = () => { URL.revokeObjectURL(url); reject("That file could not be read as an image. Please upload your DuitNow QR as PNG, JPG or WebP."); };
   img.onload = () => {
+    if (img.naturalWidth > 4096 || img.naturalHeight > 4096) {
+      URL.revokeObjectURL(url);
+      return reject("That QR image is unusually large. Please upload a normal screenshot/photo of your DuitNow QR.");
+    }
     if (img.naturalWidth < 100 || img.naturalHeight < 100) {
       URL.revokeObjectURL(url);
       return reject("That image is too small to scan reliably (under 100×100 px). Please upload a larger QR image.");
@@ -674,7 +709,7 @@ async function downloadShareCard() {
     ? { name: sharedState.name, goal: sharedState.goal, score: sharedState.score, meta: "Waiting for a forever home in Malaysia" }
     : lastProfile
       ? { name: lastProfile.name.trim() || "This pet", goal: goalFor(lastProfile).goal, score: lastSpotlight,
-          meta: `${lastProfile.age}-month-old ${breedName(lastProfile.breed1)} ${lastProfile.type === 1 ? "dog" : "cat"} · ${stateName(lastProfile.state)}, Malaysia` }
+          meta: `${ageLabel(lastProfile.age)} ${breedName(lastProfile.breed1, lastProfile.type)} ${lastProfile.type === 1 ? "dog" : "cat"} · ${stateName(lastProfile.state)}, Malaysia` }
       : null;
   if (!data) { toast("Check a pet profile first — then the share card can be made."); return; }
   const shareUrl = $("copyLinkBtn").dataset.url || (location.origin + location.pathname);
@@ -709,20 +744,30 @@ async function downloadShareCard() {
   }
   ctx.restore();
   ctx.fillStyle = "#3d2c1e"; ctx.font = "800 56px system-ui, sans-serif"; ctx.textAlign = "center";
-  wrapCanvasText(ctx, data.name.slice(0, 60) + " needs a spotlight!", 540, 545, 936, 64, 2);
+  wrapCanvasText(ctx, sliceCP(data.name, 60) + " needs a spotlight!", 540, 545, 936, 64, 2);
   ctx.fillStyle = "#6f5844"; ctx.font = "500 32px system-ui, sans-serif";
   wrapCanvasText(ctx, data.meta, 540, 650, 936, 40, 1);
-  ctx.fillStyle = "#9a3412"; ctx.font = "800 42px system-ui, sans-serif";
+  ctx.fillStyle = "#9a3412";
   const scoreTxt = data.score === null || data.score === undefined ? "" : `Spotlight score ${data.score}/100   ·   `;
   const goalTxt = data.goal ? `Goal ${money(data.goal)}` : "Help with care costs";
-  wrapCanvasText(ctx, scoreTxt + goalTxt, 540, 705, 936, 50, 1);
+  // Shrink to fit instead of ellipsising: the goal amount must stay readable
+  // even in long currency formats (e.g. IDR).
+  let goalFont = 42;
+  ctx.font = `800 ${goalFont}px system-ui, sans-serif`;
+  while (goalFont > 26 && ctx.measureText(scoreTxt + goalTxt).width > 936) {
+    goalFont -= 2; ctx.font = `800 ${goalFont}px system-ui, sans-serif`;
+  }
+  ctx.fillText(scoreTxt + goalTxt, 540, 705);
   ctx.fillStyle = "#3d2c1e"; ctx.font = "500 33px system-ui, sans-serif";
   ctx.textAlign = qrImg ? "left" : "center";
   wrapCanvasText(ctx,
     "Help with food & care from home — no need to visit or adopt. Every choice is respected.",
     qrImg ? 72 : 540, 775, qrImg ? 680 : 936, 42, 4);
   if (qrImg) {
-    ctx.drawImage(qrImg, 800, 730, 208, 208);
+    // Preserve aspect ratio: stretching a QR can make it unscannable.
+    const qScale = Math.min(208 / qrImg.naturalWidth, 208 / qrImg.naturalHeight);
+    const qw = qrImg.naturalWidth * qScale, qh = qrImg.naturalHeight * qScale;
+    ctx.drawImage(qrImg, 904 - qw / 2, 834 - qh / 2, qw, qh);
     ctx.fillStyle = "#6f5844"; ctx.font = "700 24px system-ui, sans-serif"; ctx.textAlign = "center";
     ctx.fillText("Scan: DuitNow QR", 904, 968);
     ctx.fillText("pays the shelter directly", 904, 998);
@@ -756,6 +801,12 @@ function deleteSavedData() {
   const tax = $("f_tax44"); if (tax) tax.checked = false;
   if (uploadedPhotoURL) { URL.revokeObjectURL(uploadedPhotoURL); uploadedPhotoURL = null; }
   $("photoPreview").classList.add("hidden"); $("photoPreview").removeAttribute("src");
+  $("photoMetrics").innerHTML = "";
+  $("photoChecklist").innerHTML =
+    `<li>📸 Aim for <strong>4–5 photos</strong>. Pets with no photo waited much longer.</li>
+     <li>🔍 Avoid blur. Take photos in daylight and tap to focus.</li>
+     <li>🐶 Show the face clearly.</li>
+     <li>🎀 A cute accessory or a group photo can help a little.</li>`;
   removeQr(true);   // revokes the QR object URL and re-renders the card
   rerenderCard();
   renderCheerGoal();
@@ -764,58 +815,97 @@ function deleteSavedData() {
 }
 
 /* ---------------- photo checker (canvas) ---------------- */
-function checkPhoto(file) {
-  const img = new Image();
-  const tempURL = URL.createObjectURL(file);
-  img.onerror = () => {
-    URL.revokeObjectURL(tempURL);
+function loadPhotoFile(file) {
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve({ file, img, url });
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+    img.src = url;
+  });
+}
+async function handlePhotoFiles(files) {
+  const raster = files.filter(f =>
+    ["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif"].includes(f.type) ||
+    /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name));
+  if (!raster.length) {
     $("photoMetrics").innerHTML =
-      `<p class="fineprint">⚠️ That file could not be read as a photo. Please pick a JPG or PNG image.</p>`;
-    toast("⚠️ That file is not a readable photo — please pick a JPG or PNG.");
-  };
-  img.onload = () => {
-    URL.revokeObjectURL(tempURL);
-    const c = $("photoCanvas"), ctx = c.getContext("2d");
-    const scale = 256 / Math.max(img.width, img.height);
-    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-    ctx.drawImage(img, 0, 0, c.width, c.height);
-    const d = ctx.getImageData(0, 0, c.width, c.height).data;
-    const gray = new Float32Array(c.width * c.height);
-    let sum = 0;
-    for (let i = 0; i < gray.length; i++) {
-      gray[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
-      sum += gray[i];
-    }
-    const mean = sum / gray.length;
-    let varSum = 0;
-    for (let i = 0; i < gray.length; i++) varSum += (gray[i] - mean) ** 2;
-    const contrast = Math.sqrt(varSum / gray.length);
-    // Laplacian variance = sharpness proxy
-    let lapSum = 0, lapSq = 0, n = 0;
-    for (let yy = 1; yy < c.height - 1; yy++) for (let xx = 1; xx < c.width - 1; xx++) {
-      const i = yy * c.width + xx;
-      const lap = 4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - c.width] - gray[i + c.width];
-      lapSum += lap; lapSq += lap * lap; n++;
-    }
-    const sharp = lapSq / n - (lapSum / n) ** 2;
-    const verdict = (v, lo, hi) => v < lo ? ["bad", "too low"] : v > hi ? ["warn", "very high"] : ["ok", "good"];
-    const [bCls, bTxt] = verdict(mean, 70, 210);
-    const [sCls, sTxt] = sharp < 80 ? ["bad", "looks blurry — retake in daylight, tap to focus"]
-      : sharp < 250 ? ["warn", "a little soft"] : ["ok", "nice and sharp"];
-    const [cCls, cTxt] = verdict(contrast, 35, 95);
-    $("photoMetrics").innerHTML = `
-      <div class="metric"><span>Brightness</span><b class="${bCls}">${bTxt}</b></div>
-      <div class="metric"><span>Sharpness</span><b class="${sCls}">${sTxt}</b></div>
-      <div class="metric"><span>Contrast</span><b class="${cCls}">${cTxt}</b></div>
-      <p class="fineprint">Checked on your phone — the photo is not uploaded anywhere.
-      It now also shows on the fundraiser card above.</p>`;
-    if (uploadedPhotoURL) URL.revokeObjectURL(uploadedPhotoURL);
-    uploadedPhotoURL = URL.createObjectURL(file);
-    $("photoPreview").src = uploadedPhotoURL;
-    $("photoPreview").classList.remove("hidden");
-    if (lastProfile) renderFundraiser(lastProfile, Math.round(Math.min(Math.max(lastPred || 0, 0), 4) / 4 * 100));
-  };
-  img.src = tempURL;
+      `<p class="fineprint">⚠️ No photo found in that selection. Please pick JPG or PNG images.</p>`;
+    toast("⚠️ That was not a photo — please pick JPG or PNG images.");
+    return;
+  }
+  // Only photos this browser can actually decode are counted: a corrupt or
+  // unsupported file must not inflate the profile photo count.
+  const decoded = [];
+  for (const f of raster) {
+    if (f.size === 0 || f.size > 25 * 1024 * 1024) continue;   // empty / decompression-bomb guard
+    const d = await loadPhotoFile(f);
+    if (d && d.img.naturalWidth <= 16000 && d.img.naturalHeight <= 16000) decoded.push(d);
+    else if (d) URL.revokeObjectURL(d.url);
+  }
+  const skipped = files.length - decoded.length;
+  if (!decoded.length) {
+    $("photoMetrics").innerHTML =
+      `<p class="fineprint">⚠️ Those files could not be read as photos on this device. Please pick JPG or PNG images.</p>`;
+    toast("⚠️ Those files could not be read as photos — please pick JPG or PNG.");
+    return;
+  }
+  if (skipped > 0)
+    toast(`⚠️ ${skipped} file(s) could not be read as photos and were skipped.`);
+  const cur = Number($("f_photos").value) || 0;
+  const next = Math.min(30, cur + decoded.length);   // accumulate across uploads
+  $("f_photos").value = next; updateFormNotice();
+  isSample = false; saveDraft();
+  toast(`📸 Photo count updated to ${next}.`);
+  checkPhoto(decoded[0]);
+  decoded.slice(1).forEach(d => URL.revokeObjectURL(d.url));
+}
+function checkPhoto(decoded) {
+  const { file, img, url: tempURL } = decoded;
+  const c = $("photoCanvas"), ctx = c.getContext("2d");
+  const scale = 256 / Math.max(img.width, img.height);
+  // At least 3x3 so panoramic photos cannot round a side down to 0.
+  c.width = Math.max(3, Math.round(img.width * scale));
+  c.height = Math.max(3, Math.round(img.height * scale));
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(tempURL);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  const gray = new Float32Array(c.width * c.height);
+  let sum = 0;
+  for (let i = 0; i < gray.length; i++) {
+    gray[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    sum += gray[i];
+  }
+  const mean = sum / gray.length;
+  let varSum = 0;
+  for (let i = 0; i < gray.length; i++) varSum += (gray[i] - mean) ** 2;
+  const contrast = Math.sqrt(varSum / gray.length);
+  // Laplacian variance = sharpness proxy
+  let lapSum = 0, lapSq = 0, n = 0;
+  for (let yy = 1; yy < c.height - 1; yy++) for (let xx = 1; xx < c.width - 1; xx++) {
+    const i = yy * c.width + xx;
+    const lap = 4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - c.width] - gray[i + c.width];
+    lapSum += lap; lapSq += lap * lap; n++;
+  }
+  const sharp = n ? lapSq / n - (lapSum / n) ** 2 : 0;
+  const verdict = (v, lo, hi) => v < lo ? ["bad", "too low"] : v > hi ? ["warn", "very high"] : ["ok", "good"];
+  const [bCls, bTxt] = verdict(mean, 70, 210);
+  const [sCls, sTxt] = sharp < 80 ? ["bad", "looks blurry — retake in daylight, tap to focus"]
+    : sharp < 250 ? ["warn", "a little soft"] : ["ok", "nice and sharp"];
+  const [cCls, cTxt] = verdict(contrast, 35, 95);
+  $("photoMetrics").innerHTML = `
+    <div class="metric"><span>Brightness</span><b class="${bCls}">${bTxt}</b></div>
+    <div class="metric"><span>Sharpness</span><b class="${sCls}">${sTxt}</b></div>
+    <div class="metric"><span>Contrast</span><b class="${cCls}">${cTxt}</b></div>
+    <p class="fineprint">Checked on your phone — the photo is not uploaded anywhere.
+    ${sharedState ? "It is not added to the shared page above, which belongs to the rescuer."
+                  : "It now also shows on the fundraiser card above."}</p>`;
+  if (uploadedPhotoURL) URL.revokeObjectURL(uploadedPhotoURL);
+  uploadedPhotoURL = URL.createObjectURL(file);
+  $("photoPreview").src = uploadedPhotoURL;
+  $("photoPreview").classList.remove("hidden");
+  if (lastProfile && !sharedState)
+    renderFundraiser(lastProfile, Math.round(Math.min(Math.max(lastPred || 0, 0), 4) / 4 * 100));
 }
 
 /* ---------------- cheer + bot filter demo ---------------- */
@@ -830,6 +920,19 @@ function updateCheerName(name) {
   const n = (name || "").trim();
   $("cheerBtn").textContent = n ? `💛 Cheer for ${n}` : "💛 Cheer for this pet";
 }
+let cheerPetKey = null;
+function setCheerPet(name) {
+  const key = (name || "").trim().toLowerCase() || "this pet";
+  if (cheerPetKey !== null && key !== cheerPetKey) {
+    // Cheers belong to one pet: switching pets starts a fresh count.
+    cheerCount = 0; cheerTimes.length = 0; cheerAttempts.length = 0;
+    $("cheerCount").textContent = "0";
+    $("botReport").innerHTML = "";
+    renderCheerGoal();
+  }
+  cheerPetKey = key;
+  updateCheerName(name);
+}
 function renderCheerGoal() {
   const pct = Math.min(100, cheerCount);
   $("cheerBar").style.width = pct + "%";
@@ -843,8 +946,10 @@ function cheer() {
   const signals = [];
   let blocked = null;
   const dwellMs = now - pageStart;
-  const recent = cheerTimes.filter(t => now - t < 10000);
-  const recentAttempts = cheerAttempts.filter(t => now - t < 10000);
+  while (cheerTimes.length && now - cheerTimes[0] >= 10000) cheerTimes.shift();
+  while (cheerAttempts.length && now - cheerAttempts[0] >= 10000) cheerAttempts.shift();
+  const recent = cheerTimes;
+  const recentAttempts = cheerAttempts;
   cheerAttempts.push(now);   // blocked attempts count toward the limit too
   if ($("hp_field").value !== "") blocked = "honeypot field filled (bots auto-fill hidden fields)";
   if (recent.length >= 5) blocked = "rate limit: more than 5 cheers in 10 seconds";
@@ -914,7 +1019,7 @@ function saveDraft() {
   try {
     localStorage.setItem("spotlight-draft", JSON.stringify({
       ...readForm(), __sample: isSample,
-      rescuer: $("f_rescuer").value, contact: $("f_contact").value,
+      rescuer: sliceCP($("f_rescuer").value, 80), contact: sliceCP($("f_contact").value, 300),
       tax44: tax44Claimed(),
     }));
   } catch (e) { /* ignore */ }
@@ -963,23 +1068,7 @@ async function init() {
   $("photoInput").addEventListener("change", e => {
     const files = [...e.target.files];
     e.target.value = "";   // allow re-picking the same file later
-    if (!files.length) return;
-    const images = files.filter(f => f.type.startsWith("image/") ||
-      /\.(jpe?g|png|gif|webp|heic|heif)$/i.test(f.name));
-    if (!images.length) {
-      $("photoMetrics").innerHTML =
-        `<p class="fineprint">⚠️ No photo found in that selection. Please pick JPG or PNG images.</p>`;
-      toast("⚠️ That was not a photo — please pick JPG or PNG images.");
-      return;
-    }
-    if (images.length < files.length)
-      toast(`⚠️ ${files.length - images.length} file(s) were not photos and were skipped.`);
-    const cur = Number($("f_photos").value) || 0;
-    const next = Math.min(30, cur + images.length);   // accumulate across uploads
-    $("f_photos").value = next; updateFormNotice();
-    isSample = false; saveDraft();
-    toast(`📸 Photo count updated to ${next}.`);
-    checkPhoto(images[0]);
+    if (files.length) handlePhotoFiles(files);
   });
   $("cheerBtn").addEventListener("click", cheer);
   $("qrInput").addEventListener("change", e => {
@@ -1013,7 +1102,7 @@ async function init() {
   ["f_photos", "f_age", "f_fee"].forEach(id => $(id).addEventListener("input", updateFormNotice));
   // autosave draft on this device only
   $("profileForm").addEventListener("input", () => { isSample = false; saveDraft(); });
-  $("profileForm").addEventListener("change", saveDraft);
+  $("profileForm").addEventListener("change", () => { isSample = false; saveDraft(); });
   let restored = false;
   try {
     const draft = JSON.parse(localStorage.getItem("spotlight-draft") || "null");
@@ -1033,6 +1122,12 @@ async function init() {
   addEventListener("hashchange", () => {
     const s = parseSharedHash();
     if (s) { renderSharedLanding(s); $("results").scrollIntoView({ behavior: "smooth", block: "start" }); }
+    else if (sharedState) {
+      sharedState = null;
+      document.body.classList.remove("shared-mode");
+      if (session) diagnose(false).catch(() => {});
+      else { $("results").classList.add("hidden"); $("fundraiser").classList.add("hidden"); }
+    }
   });
 
   try {
@@ -1066,7 +1161,8 @@ async function init() {
       if (hex !== MODEL_SHA256)
         throw new Error("AI model integrity check failed — please reload the page");
     } else {
-      console.warn("crypto.subtle unavailable; model integrity check skipped");
+      // Fail closed: the integrity claim must hold wherever the model runs.
+      throw new Error("secure context required for AI model integrity check");
     }
     $("modelStatus").textContent = "Step 3 of 3: starting the AI on your phone…";
     session = await Promise.race([

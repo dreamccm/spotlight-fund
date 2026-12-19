@@ -157,3 +157,10 @@ footer{color:var(--muted);font-size:.92rem;text-align:center;padding:10px 20px 3
 .qr-block h4{margin:0 0 6px;font-size:1.1rem}
 .qr-img{width:min(240px,80vw);height:auto;background:#fff;padding:10px;border:1px solid var(--line);border-radius:12px}
 .qr-block p{margin:8px auto 0;max-width:520px}
+
+/* Verification round 3: shared-landing role separation, focus visibility, overflow */
+body.shared-mode .rescuer-controls{display:none}
+.breed-field{display:flex;flex-direction:column;gap:5px}
+.photo-row:focus-within .upload-btn,.qr-input:focus-within .upload-btn{outline:3px solid #1d4ed8;outline-offset:2px}
+.fund-card,.result-text,.fix,.checklist li{overflow-wrap:anywhere}
+.fund-card a{overflow-wrap:anywhere}

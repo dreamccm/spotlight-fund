@@ -32,7 +32,7 @@ in about a minute, at near-zero running cost.
 - LightGBM regression on adoption speed (0–4), 68 features including
   description text/style features and target-encoded breed/state/color.
 - Honest holdout validation (thresholds tuned only on inner OOF):
-  **QWK 0.410 ± 0.010**, MAE ≈ 0.86.
+  **QWK 0.410 ± 0.010**, continuous MAE 0.873 bands (band MAE 0.907).
 - Exported to ONNX (gzip ≈ 563 KB), single-row inference ≈ 0.15 ms on CPU.
   The model ships as base64 text in `model/model.onnx.b64.part01`–`part06`
   and is reassembled and decoded in the browser at load time.

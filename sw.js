@@ -9,9 +9,9 @@
    - Model parts, metadata, icons, CDN runtime: stale-while-revalidate —
      served from cache immediately, refreshed in the background.
    Bump CACHE and the ?v= query in index.html/CORE together on each deploy. */
-const CACHE = "spotlight-fund-v9";
+const CACHE = "spotlight-fund-v10";
 const CORE = [
-  "./", "./index.html", "./styles.css?v=9", "./app.js?v=9",
+  "./", "./index.html", "./styles.css?v=10", "./app.js?v=10",
   "./model_meta.json", "./manifest.webmanifest", "./icon.svg",
   "./og.png", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png",
   "./model/model.onnx.b64.part01", "./model/model.onnx.b64.part02",
@@ -38,7 +38,7 @@ self.addEventListener("activate", (event) => {
 });
 
 function putInCache(req, res) {
-  if (res && (res.ok || res.type === "opaque")) {
+  if (res && res.ok) {
     const copy = res.clone();
     caches.open(CACHE).then((cache) => cache.put(req, copy));
   }
@@ -59,7 +59,12 @@ self.addEventListener("fetch", (event) => {
     // Network-first: fresh deploys win; cache is the offline fallback.
     event.respondWith(
       fetch(req)
-        .then((res) => putInCache(req, res))
+        .then(async (res) => {
+          if (res.ok) return putInCache(req, res);
+          // HTTP error from the network: prefer the cached shell if we have one.
+          const hit = await caches.match(req, { ignoreSearch: true });
+          return hit || res;
+        })
         .catch(() => caches.match(req, { ignoreSearch: true })
           .then((hit) => hit || caches.match("./index.html")))
     );
