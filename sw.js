@@ -1,10 +1,11 @@
 "use strict";
 /* Spotlight Fund service worker: cache the app shell + AI model so repeat
    visits load fast and the diagnosis works offline. Versioned cache. */
-const CACHE = "spotlight-fund-v5";
+const CACHE = "spotlight-fund-v6";
 const CORE = [
-  "./", "./index.html", "./styles.css?v=5", "./app.js?v=5",
+  "./", "./index.html", "./styles.css?v=6", "./app.js?v=6",
   "./model_meta.json", "./manifest.webmanifest", "./icon.svg", "./og.svg",
+  "./og.png", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png",
   "./model/model.onnx.b64.part01", "./model/model.onnx.b64.part02",
   "./model/model.onnx.b64.part03", "./model/model.onnx.b64.part04",
   "./model/model.onnx.b64.part05", "./model/model.onnx.b64.part06",
@@ -13,7 +14,9 @@ const CORE = [
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(CORE))
+      // Cache each asset independently: one missing file must not
+      // block the whole offline install.
+      .then((cache) => Promise.allSettled(CORE.map((u) => cache.add(u))))
       .then(() => self.skipWaiting())
   );
 });

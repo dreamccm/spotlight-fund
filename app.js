@@ -5,6 +5,7 @@
 const $ = id => document.getElementById(id);
 let META = null, session = null, lastProfile = null, lastPred = null, uploadedPhotoURL = null;
 let isSample = true, sponsorCoversFee = false, monthlyDonate = false, lastSpotlight = null;
+let sharedState = null;   // set when opened from a shared #pet=&goal=&score= link
 /* Display currency pack. Goals are set in RM; these fixed approximate rates
    (per RM1) are for display only and are labelled as such in the UI. */
 const CURRENCIES = {
@@ -200,6 +201,7 @@ function bucketOf(raw) {
 
 async function diagnose(scroll = true) {
   if (!session) { toast("AI model is still loading — one moment…"); return; }
+  sharedState = null;   // a fresh diagnosis replaces any shared-link landing
   const p = readForm();
   lastProfile = p;
   const eff = sponsorCoversFee ? { ...p, fee: 0 } : p;
@@ -363,6 +365,80 @@ function renderFundraiser(p, spotlight) {
   $("copyLinkBtn").dataset.url = shareUrl;
 }
 
+/* ---------------- shared-link landing (#pet=&goal=&score=) ----------------
+   Share links carry only name/goal/score, so the landing is read-only:
+   it shows exactly what the rescuer shared, never invented profile details.
+   All values are validated and escaped — the hash is attacker-controlled. */
+function parseSharedHash() {
+  if (!location.hash || location.hash.length < 2) return null;
+  let q;
+  try { q = new URLSearchParams(location.hash.slice(1)); } catch (e) { return null; }
+  const name = (q.get("pet") || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60);
+  if (!name) return null;
+  const num = (v, lo, hi) => {
+    const n = Number(v);
+    return Number.isFinite(n) && v !== null && v !== "" ? Math.min(hi, Math.max(lo, Math.round(n))) : null;
+  };
+  const goal = num(q.get("goal"), 1, 100000);
+  const score = num(q.get("score"), 0, 100);
+  if (goal === null && score === null) return null;
+  return { name, goal, score };
+}
+
+function renderSharedLanding(s) {
+  sharedState = s;
+  const level = s.score === null ? "needs a spotlight"
+    : s.score >= 70 ? "Needs spotlight most" : s.score >= 55 ? "Needs a little more spotlight" : "Already shining";
+  $("results").classList.remove("hidden"); reveal($("results"));
+  if (s.score !== null) animateGauge(s.score);
+  $("resultTitle").textContent = s.score === null ? `${s.name}: ${level}` : `${s.name}: ${level} (${s.score}/100)`;
+  $("gauge").setAttribute("aria-label",
+    s.score === null ? "Spotlight score not shared" : `Spotlight score ${s.score} out of 100. Higher means this pet needs more help to be seen.`);
+  $("resultSummary").textContent =
+    `You opened a shared Spotlight Fund page for ${s.name}. ` +
+    (s.score === null ? "" : `Their spotlight score is ${s.score}/100 — higher means they need more help to be seen. `) +
+    "Cheer below, share the page, or check your own pet's profile in step 2.";
+  $("fixGrid").innerHTML =
+    `<div class="fix"><strong>💛 Help ${esc(s.name)} be seen</strong>
+       <p>Share this page with friends, or tap the cheer button below — 100 verified cheers
+       unlock a sponsor match in this demo design.</p></div>`;
+  $("checklist").innerHTML =
+    `<li>🔗 This page came from a share link, so only the name${s.score === null ? "" : ", score"}${s.goal === null ? "" : " and goal"} were carried over.</li>
+     <li>📊 The score is an estimate from 14,993 historical Malaysian profiles (2018–2019), not a promise.</li>`;
+  $("fundraiser").classList.remove("hidden"); reveal($("fundraiser"));
+  $("fundCard").innerHTML = `
+    <span class="demo-badge">Demo preview — shared page, no real money yet</span>
+    <div class="fund-placeholder" aria-label="No photo in share link">🐾<span style="font-size:1rem">Photo stays with the rescuer</span></div>
+    <h3>🔦 Spotlight Fund for ${esc(s.name)}</h3>
+    <p>${esc(s.name)} is still waiting for a forever home. Your support covers care while
+    the spotlight does its work — and if the adoption fee is covered, ${esc(s.name)}'s
+    future family can say yes sooner.</p>
+    ${s.goal === null ? "" : `<p class="fund-goal"><strong>${money(0)}</strong> raised so far of
+    <strong>${money(s.goal)}</strong> goal <span class="fineprint">(adoption fee + 2 months of
+    food &amp; care, set by the rescuer${currency !== "RM" ? "; converted from RM at a fixed approximate rate" : ""})</span></p>
+    <div class="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="${s.goal}" aria-label="Fundraising progress"><div style="width:0%"></div></div>`}
+    <div class="donate-row">
+      ${[5, 10, 30, 50].map(a => `<button data-amt="${a}">Donate ${money(a)} / Derma</button>`).join("")}
+    </div>
+    <p class="sandbox-note">🧪 Demo only — no payment is taken here. In real use, this button opens
+    the shelter's own DuitNow QR / FPX / eWallet page, so money goes straight to the shelter.</p>`;
+  $("fundCard").querySelectorAll("[data-amt]").forEach(btn =>
+    btn.addEventListener("click", () =>
+      toast(`🧪 Demo: ${money(Number(btn.dataset.amt))} for ${s.name} — no payment taken. In real use this opens the shelter's payment page.`)));
+  const shareUrl = location.origin + location.pathname +
+    `#pet=${encodeURIComponent(s.name)}` + (s.goal === null ? "" : `&goal=${s.goal}`) +
+    (s.score === null ? "" : `&score=${s.score}`);
+  const shareText =
+    `🔦 ${s.name} needs a spotlight! Chip in ${money(5)} to help with care and the adoption fee, ` +
+    `or share to help ${s.name} be seen. 🐾 #SpotlightFund #AdoptDontShop`;
+  $("shareText").value = shareText;
+  $("whatsBtn").href = "https://wa.me/?text=" + encodeURIComponent(shareText + " " + shareUrl);
+  $("fbBtn").href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(shareUrl) +
+    "&quote=" + encodeURIComponent(shareText);
+  $("copyLinkBtn").dataset.url = shareUrl;
+  updateCheerName(s.name);
+}
+
 /* ---------------- photo checker (canvas) ---------------- */
 function checkPhoto(file) {
   const img = new Image();
@@ -499,7 +575,8 @@ async function init() {
     curSel.addEventListener("change", () => {
       currency = curSel.value;
       try { localStorage.setItem("spotlight-currency", currency); } catch (e) {}
-      if (lastProfile) renderFundraiser(lastProfile, lastSpotlight ?? 0);
+      if (sharedState) renderSharedLanding(sharedState);
+      else if (lastProfile) renderFundraiser(lastProfile, lastSpotlight ?? 0);
       renderCheerGoal();
       toast("💱 Amounts now shown in " + currency + " (fixed approximate rate).");
     });
@@ -562,9 +639,22 @@ async function init() {
     if (draft && (draft.name || draft.desc)) { writeForm(draft); restored = true; isSample = false; }
   } catch (e) { /* private mode etc. */ }
   if (!restored) writeForm(PRESETS[0].profile);
+  // Shared link (#pet=&goal=&score=): show that pet's page immediately,
+  // before the AI finishes loading, and don't overwrite it with the sample.
+  const shared = parseSharedHash();
+  if (shared) renderSharedLanding(shared);
+  addEventListener("hashchange", () => {
+    const s = parseSharedHash();
+    if (s) { renderSharedLanding(s); $("results").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  });
 
   try {
     if (typeof ort === "undefined") throw new Error("ONNX Runtime script did not load");
+    // The loader script carries an SRI hash (index.html). The .wasm binaries
+    // are fetched by the runtime itself, so SRI cannot be applied to them;
+    // they are version-pinned here and cached by the service worker after
+    // first load. Self-hosting was rejected: the WASM is a multi-MB binary,
+    // which this repo's text-only snapshot deployment cannot carry.
     ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
     ort.env.wasm.numThreads = 1;   // GitHub Pages sends no COOP/COEP, so no SharedArrayBuffer threads
     ort.env.wasm.proxy = false;
@@ -588,7 +678,7 @@ async function init() {
     ]);
     $("modelStatus").textContent = "✓ Ready — the AI runs on your phone, free.";
     $("diagnoseBtn").disabled = false;
-    await diagnose(false);  // show a result immediately, without moving the page
+    if (!sharedState) await diagnose(false);  // show a result immediately, without moving the page
   } catch (err) {
     console.error(err);
     $("modelStatus").textContent = "⚠️ The AI could not load (" + err.message + "). Check your connection and reload.";

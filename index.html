@@ -9,13 +9,16 @@
 <meta property="og:title" content="Spotlight Fund — Help a waiting pet get seen">
 <meta property="og:description" content="Check a rescue pet's profile, fix what holds it back, and share a fundraiser page. Free · No sign-up · Malaysia first.">
 <meta property="og:url" content="https://dreamccm.github.io/spotlight-fund/">
-<meta property="og:image" content="https://dreamccm.github.io/spotlight-fund/og.svg">
+<meta property="og:image" content="https://dreamccm.github.io/spotlight-fund/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#b45309">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 <header class="hero">
@@ -210,6 +213,9 @@
           <code>navigator.webdriver</code> signals; production re-verifies server-side before sponsor funds move.</li>
         <li><strong>Money flow:</strong> donate buttons are a sandbox demo. In production they link to the
           shelter's own DuitNow QR / FPX / eWallet page — funds go directly to the shelter.</li>
+        <li><strong>Supply chain:</strong> the ONNX Runtime loader script is pinned with an SRI
+          integrity hash; its WASM binaries are runtime-fetched (SRI not applicable), version-pinned
+          and service-worker cached after first load.</li>
         <li><strong>PWA:</strong> installable (Add to Home Screen); a service worker caches the app and the
           AI model, so repeat visits are fast and diagnosis works offline.</li>
         <li><strong>Currencies:</strong> RM/USD/SGD/IDR/THB/PHP display pack at fixed approximate rates;
@@ -225,7 +231,11 @@
   </footer>
 </main>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js"></script>
-<script src="app.js?v=5"></script>
+<!-- SRI pins the ONNX Runtime loader; its .wasm binaries are runtime-fetched
+     and cannot carry SRI (see app.js note at wasmPaths). -->
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js"
+  integrity="sha384-6hgW9I+eQKl5CrHLstudPd4L3E2eTYHm+qNKvf4pI+RZnfBJILOHAiaalHV+trgG"
+  crossorigin="anonymous"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
