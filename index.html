@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
 <header class="hero">
@@ -143,12 +143,29 @@
       <label>Your name / shelter (optional) <input id="f_rescuer" type="text" placeholder="e.g. Aina — KL Cat Rescue"></label>
       <label>PetFinder.my profile or contact link (optional) <input id="f_contact" type="url" inputmode="url" placeholder="https://…"></label>
     </div>
+    <label class="checkbox-row"><input id="f_tax44" type="checkbox">
+      <span>My shelter is an LHDN-approved institution under subsection 44(6) of the Income Tax Act 1967
+      and issues official receipts — show the conditional tax-deduction badge on the card.
+      <span class="fineprint">Leave unticked if not approved: no tax deduction will be claimed.</span></span></label>
+    <div class="qr-input">
+      <label class="upload-btn qr-upload-btn" for="qrInput">🏦 Add your DuitNow QR (optional)<br>
+        <span>Upload your shelter's own DuitNow QR image (PNG/JPG/WebP, max 2 MB) so supporters scan and pay the shelter directly</span></label>
+      <input type="file" id="qrInput" accept="image/png,image/jpeg,image/webp" class="visually-hidden">
+      <p class="fineprint" id="qrStatus" role="status" aria-live="polite">No DuitNow QR added yet — the card shows demo buttons instead.
+        The QR image stays in this browser session only and is not uploaded anywhere.</p>
+      <button class="secondary hidden" id="qrRemoveBtn" type="button">Remove DuitNow QR</button>
+    </div>
+    <p class="fineprint">🔒 Privacy by design: only the state is shown on the card — never an exact address or
+      phone number. Please don't put your home address or personal phone number in the description either;
+      share a profile/contact link you choose instead.
+      <button class="secondary small-btn" id="deleteDraftBtn" type="button">Delete my saved draft &amp; images on this device</button></p>
     <article class="fund-card" id="fundCard"></article>
     <div class="share-row">
       <a class="share-btn whatsapp" id="whatsBtn" href="#" target="_blank" rel="noopener">💬 Share on WhatsApp / <span lang="ms">Kongsi</span></a>
       <a class="share-btn facebook" id="fbBtn" href="#" target="_blank" rel="noopener">Share on Facebook</a>
       <button class="secondary" id="copyShareBtn" type="button">📋 Copy text</button>
       <button class="secondary" id="copyLinkBtn" type="button">🔗 Copy link</button>
+      <button class="secondary" id="shareCardBtn" type="button">🖼️ Download share card (PNG)</button>
       <span id="copyMsg" class="copy-msg" role="status" aria-live="polite"></span>
     </div>
     <label class="wide">Share text
@@ -214,8 +231,13 @@
         <li><strong>Cheer anti-abuse:</strong> client-side rate limiting (blocked attempts count too),
           honeypot field, real-interaction and dwell-time checks, and
           <code>navigator.webdriver</code> signal; production re-verifies server-side before sponsor funds move.</li>
-        <li><strong>Money flow:</strong> donate buttons are a sandbox demo. In production they link to the
-          shelter's own DuitNow QR / FPX / eWallet page — funds go directly to the shelter.</li>
+        <li><strong>Money flow:</strong> a rescuer can add their shelter's own DuitNow QR image to the card;
+          supporters scan it and pay the shelter directly — the platform never holds the money. Without a QR,
+          donate buttons are a sandbox demo. Overflow, receipt-update, shelter-verification (pending in this
+          demo) and conditional LHDN s.44(6) tax-badge policies are stated on every card.</li>
+        <li><strong>Privacy (PDPA):</strong> profile, photo and QR are processed in the browser only; cards show
+          state, never an exact address or phone number. The on-device draft can be deleted from the
+          fundraiser section; production would add a PDPA notice, consent and a stated retention period.</li>
         <li><strong>Supply chain:</strong> the ONNX Runtime loader script is pinned with an SRI
           integrity hash; its WASM binaries are runtime-fetched (SRI not applicable), version-pinned
           and service-worker cached after first load. The reassembled AI model is verified against
@@ -240,6 +262,6 @@
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js"
   integrity="sha384-6hgW9I+eQKl5CrHLstudPd4L3E2eTYHm+qNKvf4pI+RZnfBJILOHAiaalHV+trgG"
   crossorigin="anonymous"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

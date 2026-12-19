@@ -5,6 +5,7 @@
 const $ = id => document.getElementById(id);
 let META = null, session = null, lastProfile = null, lastPred = null, uploadedPhotoURL = null;
 let isSample = true, sponsorCoversFee = false, monthlyDonate = false, lastSpotlight = null;
+let qrObjectURL = null;   // rescuer's own DuitNow QR image (object URL, session only, never uploaded)
 let sharedState = null;   // set when opened from a shared #pet=&goal=&score= link
 /* Display currency pack. Goals are set in RM; these fixed approximate rates
    (per RM1) are for display only and are labelled as such in the UI. */
@@ -343,12 +344,86 @@ function contactHtml() {
   return esc(raw);
 }
 
+/* ---------------- trust pack (A2) + PDPA (A8) + culture framing (B2) ----------------
+   Money-trust copy shown on every fundraiser card, so a donor can see where
+   money goes before giving: overflow policy, receipt-update promise,
+   shelter-verification state, and the conditional LHDN s.44(6) tax badge. */
+const CULTURE_COPY =
+  "You don't need to visit, touch or adopt to help — covering care costs from home is a " +
+  "complete way to take part, with no pressure. Prefer cats, or prefer dogs? Support the " +
+  "animal you are comfortable with; every choice is respected.";
+function tax44Claimed() {
+  const el = $("f_tax44");
+  return !!(el && el.checked);
+}
+function trustBadgesHtml(taxMode) {
+  // Verification is "pending" in the demo: the badge slot exists, but no
+  // shelter is presented as verified until official registration is checked.
+  let html = `<div class="trust-badges">
+    <span class="trust-badge pending">🛡️ Shelter verification: pending — official registration not yet checked in this demo</span>`;
+  if (taxMode === undefined) taxMode = tax44Claimed() ? "claimed" : "none";
+  if (taxMode === "claimed")
+    html += `<span class="trust-badge tax">🧾 Tax-deductible donations may apply — LHDN-approved under s.44(6), official receipt issued</span>`;
+  return html + "</div>";
+}
+function trustAboutHtml(name, taxMode) {
+  if (taxMode === undefined) taxMode = tax44Claimed() ? "claimed" : "none";
+  const tax = taxMode === "claimed"
+    ? `<li>🧾 <strong>Tax deduction (conditional):</strong> this shelter states it is an LHDN-approved
+       institution under subsection 44(6) of the Income Tax Act 1967, so donations with an official
+       receipt may be tax-deductible. Always keep the official receipt and check your own eligibility —
+       the badge is shown only when the shelter claims this status.</li>`
+    : `<li>🧾 <strong>Tax deduction:</strong> no LHDN s.44(6) tax deduction is claimed for this page.
+       The badge appears only if the shelter is an LHDN-approved institution under subsection 44(6)
+       of the Income Tax Act 1967 and issues official receipts.</li>`;
+  const taxLi = taxMode === "unknown"
+    ? `<li>🧾 <strong>Tax deduction:</strong> an LHDN s.44(6) badge is shown only when the shelter is an
+       LHDN-approved institution under subsection 44(6) of the Income Tax Act 1967 and issues official
+       receipts. That status is not carried in a share link — ask the shelter for an official receipt.</li>`
+    : tax;
+  return `
+        <li>💛 <strong>If more is raised than the goal:</strong> the extra stays with the same shelter for
+          other waiting pets (food, medical care, neutering) — it never goes to the platform. The same
+          applies if ${esc(name)} is adopted before the goal is reached.</li>
+        <li>🧾 <strong>Receipts &amp; updates promise:</strong> the shelter promises to post a receipt or
+          spending summary (e.g. vet / food) and a thank-you update on this page within 14 days after the
+          goal closes — monthly for monthly giving — so supporters can see how the money was used.</li>
+        <li>🛡️ <strong>Shelter verification:</strong> in production, a "verified shelter" badge is shown only
+          after the shelter's official registration is checked. In this demo verification is
+          <strong>pending</strong>, so treat the page as unverified.</li>
+        ${taxLi}
+        <li>🤲 <strong>Ways to help:</strong> ${CULTURE_COPY}</li>
+        <li>🔒 <strong>Privacy (PDPA):</strong> only the state is shown — never an exact address or phone
+          number — and contact happens through the profile link the rescuer chooses to share. The profile,
+          photo and DuitNow QR are processed in this browser only and are not uploaded. The draft is kept
+          in this device's browser storage until the rescuer deletes it (button above the card) or clears
+          site data; nothing is retained on a server in this demo. In production, a PDPA notice and consent
+          would state the retention period (while the fundraiser is active, plus accounting records) and
+          how to request deletion.</li>`;
+}
+/* DuitNow QR block (A3): the rescuer's own QR image. The src is always a
+   browser object URL created from a validated local file — never user text —
+   so it cannot carry script. Supporters pay the shelter directly. */
+function qrBlockHtml(name) {
+  return `<div class="qr-block">
+      <h4>🏦 Donate by DuitNow QR / <span lang="ms">Derma melalui DuitNow QR</span></h4>
+      <img class="qr-img" src="${qrObjectURL}" alt="DuitNow QR code for ${esc(name)}'s shelter">
+      <p><strong>Scan with your banking or eWallet app to send money directly to the shelter.</strong>
+      The platform never holds your money. Suggested amounts: ${[5, 10, 30, 50].map(a => money(a)).join(" · ")}.</p>
+      <p class="fineprint">Before confirming, check the recipient name in your app matches the shelter.
+      This QR was added by the rescuer on their device; shelter verification is pending in this demo.</p>
+    </div>`;
+}
+function goalFor(p) {
+  const monthlyCare = p.type === 1 ? 130 : 90;               // RM/month food+care estimate
+  return { monthlyCare, goal: Math.max(150, Math.round((p.fee + monthlyCare * 2) / 10) * 10) };
+}
+
 /* ---------------- fundraiser ---------------- */
 function renderFundraiser(p, spotlight) {
   const name = p.name.trim() || "This pet";
   const species = p.type === 1 ? "dog" : "cat";
-  const monthlyCare = p.type === 1 ? 130 : 90;               // RM/month food+care estimate
-  const goal = Math.max(150, Math.round((p.fee + monthlyCare * 2) / 10) * 10);
+  const { monthlyCare, goal } = goalFor(p);
   const raised = 0;                                          // starts at zero — never fake progress
   const photoHtml = uploadedPhotoURL
     ? `<img class="fund-photo" src="${uploadedPhotoURL}" alt="Photo of ${esc(name)}">`
@@ -356,14 +431,17 @@ function renderFundraiser(p, spotlight) {
   $("fundraiser").classList.remove("hidden"); reveal($("fundraiser"));
   $("fundCard").innerHTML = `
     <span class="demo-badge">Demo preview — sample page, no real money yet</span>
+    ${trustBadgesHtml()}
     ${photoHtml}
     <h3>🔦 Spotlight Fund for ${esc(name)}</h3>
     <p>${esc(name)} is a ${p.age}-month-old ${esc(breedName(p.breed1))} ${species} in ${esc(stateName(p.state))} who is
     still waiting for a forever home. Your support covers ${esc(name)}'s care while the spotlight does its work —
     and if the adoption fee is covered, ${esc(name)}'s future family can say yes sooner.</p>
+    <p class="culture-note">🤲 ${CULTURE_COPY}</p>
     <p class="fund-goal"><strong>${money(raised)}</strong> raised so far of <strong>${money(goal)}</strong> goal
     <span class="fineprint">(adoption fee ${money(p.fee)} + 2 months of food &amp; care at ~${money(monthlyCare)}/month${currency !== "RM" ? "; converted from RM at a fixed approximate rate" : ""})</span></p>
     <div class="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="${goal}" aria-label="Fundraising progress"><div style="width:0%"></div></div>
+    ${qrObjectURL ? qrBlockHtml(name) : `
     <div class="donate-mode" role="group" aria-label="Donation type">
       <button type="button" data-mode="once" class="${monthlyDonate ? "" : "on"}" aria-pressed="${!monthlyDonate}">One-time</button>
       <button type="button" data-mode="monthly" class="${monthlyDonate ? "on" : ""}" aria-pressed="${monthlyDonate}">Monthly / <span lang="ms">Bulanan</span></button>
@@ -373,16 +451,16 @@ function renderFundraiser(p, spotlight) {
     </div>
     <p class="sandbox-note">🧪 Demo only — no payment is taken here.${monthlyDonate
       ? " Monthly giving is a design preview: in production the supporter authorises a recurring charge on the shelter's own payment page and can cancel any time; steady monthly support covers food and care while a pet waits."
-      : " In real use, this button opens the shelter's own DuitNow QR / FPX / eWallet page, so money goes straight to the shelter."}</p>
+      : " Add your shelter's DuitNow QR above and supporters can scan and pay the shelter directly — the platform never holds the money."}</p>`}
     <details class="about-fund">
       <summary>About this fundraiser</summary>
       <ul class="checklist">
         <li>🧑 Rescuer: <strong id="aboutRescuer">${esc($("f_rescuer").value.trim() || "not added yet")}</strong> · ${esc(stateName(p.state))}, Malaysia</li>
         <li>🔗 Profile / contact: <span id="aboutContact">${contactHtml()}</span></li>
-        <li>🎯 Goal ${money(goal)} = adoption fee ${money(p.fee)}${sponsorCoversFee ? " (covered by sponsors, not the adopter)" : ""} + 2 months of food &amp; care at ~${money(monthlyCare)}/month, set by the rescuer. Extra funds stay with the shelter for other pets.</li>
+        <li>🎯 Goal ${money(goal)} = adoption fee ${money(p.fee)}${sponsorCoversFee ? " (covered by sponsors, not the adopter)" : ""} + 2 months of food &amp; care at ~${money(monthlyCare)}/month, set by the rescuer.</li>
         <li>📊 The score is an estimate from 14,993 historical Malaysian profiles (2018–2019). It is not a promise that ${esc(name)} will be adopted by a certain date.</li>
         <li>${isSample ? "🐾 This is a <strong>sample pet</strong> for trying the demo." : "🐾 This page was made from details the rescuer entered."}</li>
-        <li>🔒 Privacy: the profile and photo are processed in this browser only and are not uploaded. Only the page code and AI model are downloaded from the hosting CDN.</li>
+        ${trustAboutHtml(name)}
       </ul>
     </details>`;
   $("fundCard").querySelectorAll("[data-amt]").forEach(btn =>
@@ -398,7 +476,7 @@ function renderFundraiser(p, spotlight) {
   const shareText =
     `🔦 ${name} needs a spotlight! This ${p.age}-month-old ${breedName(p.breed1)} ${species} in ` +
     `${stateName(p.state)} is waiting for a forever home. Chip in ${money(5)} to help with care and the adoption fee, ` +
-    `or share to help ${name} be seen. 🐾 #SpotlightFund #AdoptDontShop`;
+    `or share to help ${name} be seen. You can help with care costs from home — no need to visit or adopt. 🐾 #SpotlightFund #AdoptDontShop`;
   $("shareText").value = shareText;
   $("whatsBtn").href = "https://wa.me/?text=" + encodeURIComponent(shareText + " " + shareUrl);
   $("fbBtn").href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(shareUrl) +
@@ -449,20 +527,26 @@ function renderSharedLanding(s) {
   $("fundraiser").classList.remove("hidden"); reveal($("fundraiser"));
   $("fundCard").innerHTML = `
     <span class="demo-badge">Demo preview — shared page, no real money yet</span>
+    ${trustBadgesHtml("unknown")}
     <div class="fund-placeholder" aria-label="No photo in share link">🐾<span style="font-size:1rem">Photo stays with the rescuer</span></div>
     <h3>🔦 Spotlight Fund for ${esc(s.name)}</h3>
     <p>${esc(s.name)} is still waiting for a forever home. Your support covers care while
     the spotlight does its work — and if the adoption fee is covered, ${esc(s.name)}'s
     future family can say yes sooner.</p>
+    <p class="culture-note">🤲 ${CULTURE_COPY}</p>
     ${s.goal === null ? "" : `<p class="fund-goal"><strong>${money(0)}</strong> raised so far of
     <strong>${money(s.goal)}</strong> goal <span class="fineprint">(adoption fee + 2 months of
     food &amp; care, set by the rescuer${currency !== "RM" ? "; converted from RM at a fixed approximate rate" : ""})</span></p>
     <div class="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="${s.goal}" aria-label="Fundraising progress"><div style="width:0%"></div></div>`}
-    <div class="donate-row">
+    ${qrObjectURL ? qrBlockHtml(s.name) : `<div class="donate-row">
       ${[5, 10, 30, 50].map(a => `<button data-amt="${a}">Donate ${money(a)} / Derma</button>`).join("")}
     </div>
-    <p class="sandbox-note">🧪 Demo only — no payment is taken here. In real use, this button opens
-    the shelter's own DuitNow QR / FPX / eWallet page, so money goes straight to the shelter.</p>`;
+    <p class="sandbox-note">🧪 Demo only — no payment is taken here. In real use, supporters scan the
+    shelter's own DuitNow QR and pay the shelter directly — the platform never holds the money.</p>`}
+    <details class="about-fund">
+      <summary>About this fundraiser</summary>
+      <ul class="checklist">${trustAboutHtml(s.name, "unknown")}</ul>
+    </details>`;
   $("fundCard").querySelectorAll("[data-amt]").forEach(btn =>
     btn.addEventListener("click", () =>
       toast(`🧪 Demo: ${money(Number(btn.dataset.amt))} for ${s.name} — no payment taken. In real use this opens the shelter's payment page.`)));
@@ -471,13 +555,179 @@ function renderSharedLanding(s) {
     (s.score === null ? "" : `&score=${s.score}`);
   const shareText =
     `🔦 ${s.name} needs a spotlight! Chip in ${money(5)} to help with care and the adoption fee, ` +
-    `or share to help ${s.name} be seen. 🐾 #SpotlightFund #AdoptDontShop`;
+    `or share to help ${s.name} be seen. You can help with care costs from home — no need to visit or adopt. 🐾 #SpotlightFund #AdoptDontShop`;
   $("shareText").value = shareText;
   $("whatsBtn").href = "https://wa.me/?text=" + encodeURIComponent(shareText + " " + shareUrl);
   $("fbBtn").href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(shareUrl) +
     "&quote=" + encodeURIComponent(shareText);
   $("copyLinkBtn").dataset.url = shareUrl;
   updateCheerName(s.name);
+}
+
+/* ---------------- DuitNow QR upload (A3) ----------------
+   The rescuer's own QR image, validated locally (type, size, decodable,
+   minimum dimensions) and shown via an object URL. The file name is only
+   ever written with textContent, and the image src is the object URL —
+   no user-supplied string reaches innerHTML. Nothing is uploaded. */
+const QR_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const QR_MAX_BYTES = 2 * 1024 * 1024;
+function rerenderCard() {
+  if (sharedState) renderSharedLanding(sharedState);
+  else if (lastProfile) renderFundraiser(lastProfile, lastSpotlight ?? 0);
+}
+function setQrStatus(msg) { const el = $("qrStatus"); if (el) el.textContent = msg; }
+function removeQr(silent) {
+  if (qrObjectURL) URL.revokeObjectURL(qrObjectURL);
+  qrObjectURL = null;
+  const btn = $("qrRemoveBtn"); if (btn) btn.classList.add("hidden");
+  setQrStatus("No DuitNow QR added yet — the card shows demo buttons instead. " +
+    "The QR image stays in this browser session only and is not uploaded anywhere.");
+  rerenderCard();
+  if (!silent) toast("🏦 DuitNow QR removed — demo buttons are back on the card.");
+}
+function handleQrFile(file) {
+  if (!file) return;
+  const reject = msg => { setQrStatus("⚠️ " + msg); toast("⚠️ " + msg); };
+  if (!QR_TYPES.includes(file.type))
+    return reject("That file is not a PNG, JPG or WebP image. Please upload a screenshot/photo of your DuitNow QR in one of those formats.");
+  if (file.size > QR_MAX_BYTES)
+    return reject("That QR image is over 2 MB. Please upload a smaller PNG/JPG/WebP (a screenshot is usually fine).");
+  if (file.size === 0)
+    return reject("That file is empty. Please pick your DuitNow QR image again.");
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onerror = () => { URL.revokeObjectURL(url); reject("That file could not be read as an image. Please upload your DuitNow QR as PNG, JPG or WebP."); };
+  img.onload = () => {
+    if (img.naturalWidth < 100 || img.naturalHeight < 100) {
+      URL.revokeObjectURL(url);
+      return reject("That image is too small to scan reliably (under 100×100 px). Please upload a larger QR image.");
+    }
+    if (qrObjectURL) URL.revokeObjectURL(qrObjectURL);   // release the previous QR
+    qrObjectURL = url;
+    const btn = $("qrRemoveBtn"); if (btn) btn.classList.remove("hidden");
+    setQrStatus(`✓ DuitNow QR added (${file.name}, ${img.naturalWidth}×${img.naturalHeight}). ` +
+      "Supporters scan it to pay your shelter directly — the platform never holds the money. " +
+      "It stays in this browser session only; add it again after reloading the page.");
+    rerenderCard();
+    toast("🏦 DuitNow QR is on the card — supporters now pay your shelter directly.");
+  };
+  img.src = url;
+}
+
+/* ---------------- share card PNG (A4) ----------------
+   1080×1080 canvas card for WhatsApp Status / Facebook: photo (if added),
+   name, spotlight score, goal, care-cost framing, share link, and the
+   DuitNow QR if one is on the card. Drawn locally; nothing is uploaded. */
+function loadImageForCanvas(src) {
+  return new Promise(resolve => {
+    if (!src) return resolve(null);
+    const img = new Image();
+    const timer = setTimeout(() => resolve(null), 3000);
+    img.onload = () => { clearTimeout(timer); resolve(img); };
+    img.onerror = () => { clearTimeout(timer); resolve(null); };
+    img.src = src;
+  });
+}
+function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = "";
+  for (const w of words) {
+    const test = line ? line + " " + w : w;
+    if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = w; }
+    else line = test;
+    if (lines.length >= maxLines) break;
+  }
+  if (line && lines.length < maxLines) lines.push(line);
+  lines.forEach((l, i) => ctx.fillText(l, x, y + i * lineHeight));
+  return y + lines.length * lineHeight;
+}
+async function downloadShareCard() {
+  const data = sharedState
+    ? { name: sharedState.name, goal: sharedState.goal, score: sharedState.score, meta: "Waiting for a forever home in Malaysia" }
+    : lastProfile
+      ? { name: lastProfile.name.trim() || "This pet", goal: goalFor(lastProfile).goal, score: lastSpotlight,
+          meta: `${lastProfile.age}-month-old ${breedName(lastProfile.breed1)} ${lastProfile.type === 1 ? "dog" : "cat"} · ${stateName(lastProfile.state)}, Malaysia` }
+      : null;
+  if (!data) { toast("Check a pet profile first — then the share card can be made."); return; }
+  const shareUrl = $("copyLinkBtn").dataset.url || (location.origin + location.pathname);
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080; canvas.height = 1080;
+  const ctx = canvas.getContext && canvas.getContext("2d");
+  if (!ctx) { toast("⚠️ This browser could not create the share card image."); return; }
+  const [photo, qrImg] = await Promise.all([
+    loadImageForCanvas(uploadedPhotoURL), loadImageForCanvas(qrObjectURL)]);
+  // background + header band
+  ctx.fillStyle = "#fff8f0"; ctx.fillRect(0, 0, 1080, 1080);
+  const grad = ctx.createLinearGradient(0, 0, 1080, 150);
+  grad.addColorStop(0, "#b45309"); grad.addColorStop(1, "#9a3412");
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 1080, 150);
+  ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
+  ctx.font = "800 58px system-ui, sans-serif";
+  ctx.fillText("🔦 Spotlight Fund", 540, 95);
+  // photo (cover-crop) or placeholder
+  const px = 72, py = 178, pw = 936, ph = 320;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(px, py, pw, ph); ctx.clip();
+  if (photo) {
+    const scale = Math.max(pw / photo.naturalWidth, ph / photo.naturalHeight);
+    const dw = photo.naturalWidth * scale, dh = photo.naturalHeight * scale;
+    ctx.drawImage(photo, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+  } else {
+    ctx.fillStyle = "#fdeeda"; ctx.fillRect(px, py, pw, ph);
+    ctx.font = "170px system-ui, sans-serif";
+    ctx.fillText(sharedState || !lastProfile ? "🐾" : (lastProfile.type === 1 ? "🐕" : "🐱"), 540, py + 215);
+  }
+  ctx.restore();
+  let y = py + ph + 74;
+  ctx.fillStyle = "#3d2c1e"; ctx.font = "800 60px system-ui, sans-serif";
+  y = wrapCanvasText(ctx, data.name.slice(0, 40) + " needs a spotlight!", 540, y, 936, 70, 2) + 4;
+  ctx.fillStyle = "#6f5844"; ctx.font = "500 34px system-ui, sans-serif";
+  y = wrapCanvasText(ctx, data.meta, 540, y, 936, 42, 2) + 14;
+  ctx.fillStyle = "#9a3412"; ctx.font = "800 44px system-ui, sans-serif";
+  const scoreTxt = data.score === null || data.score === undefined ? "" : `Spotlight score ${data.score}/100   ·   `;
+  const goalTxt = data.goal ? `Goal ${money(data.goal)}` : "Help with care costs";
+  ctx.fillText(scoreTxt + goalTxt, 540, y); y += 56;
+  ctx.fillStyle = "#3d2c1e"; ctx.font = "500 34px system-ui, sans-serif";
+  if (qrImg) ctx.textAlign = "left";
+  y = wrapCanvasText(ctx,
+    "Help with food & care from home — no need to visit or adopt. Every choice is respected.",
+    qrImg ? 72 : 540, y, qrImg ? 660 : 936, 42, 3);
+  if (qrImg) {
+    ctx.drawImage(qrImg, 768, 688, 216, 216);
+    ctx.fillStyle = "#6f5844"; ctx.font = "700 25px system-ui, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Scan: DuitNow QR", 876, 938);
+    ctx.fillText("pays the shelter directly", 876, 970);
+  }
+  ctx.fillStyle = "#6f5844"; ctx.font = "500 28px system-ui, sans-serif"; ctx.textAlign = "center";
+  wrapCanvasText(ctx, shareUrl, 540, 1026, 936, 34, 2);
+  const slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "pet";
+  const finish = blobUrl => {
+    const a = document.createElement("a");
+    a.href = blobUrl; a.download = `spotlight-${slug}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+    toast("🖼️ Share card downloaded — post it on WhatsApp Status or Facebook.");
+  };
+  if (canvas.toBlob)
+    canvas.toBlob(blob => {
+      if (blob) finish(URL.createObjectURL(blob));
+      else toast("⚠️ The share card could not be created. Please try again.");
+    }, "image/png");
+  else if (canvas.toDataURL) finish(canvas.toDataURL("image/png"));
+  else toast("⚠️ This browser could not create the share card image.");
+}
+
+/* Delete the on-device draft + session images (A8: a real deletion path). */
+function deleteSavedData() {
+  try { localStorage.removeItem("spotlight-draft"); } catch (e) { /* ignore */ }
+  $("f_rescuer").value = ""; $("f_contact").value = "";
+  const tax = $("f_tax44"); if (tax) tax.checked = false;
+  if (uploadedPhotoURL) { URL.revokeObjectURL(uploadedPhotoURL); uploadedPhotoURL = null; }
+  $("photoPreview").classList.add("hidden"); $("photoPreview").removeAttribute("src");
+  removeQr(true);   // revokes the QR object URL and re-renders the card
+  rerenderCard();
+  toast("🔒 Saved draft, QR and photo removed from this device. Nothing was stored on a server.");
 }
 
 /* ---------------- photo checker (canvas) ---------------- */
@@ -629,6 +879,7 @@ function saveDraft() {
     localStorage.setItem("spotlight-draft", JSON.stringify({
       ...readForm(), __sample: isSample,
       rescuer: $("f_rescuer").value, contact: $("f_contact").value,
+      tax44: tax44Claimed(),
     }));
   } catch (e) { /* ignore */ }
 }
@@ -695,6 +946,20 @@ async function init() {
     checkPhoto(images[0]);
   });
   $("cheerBtn").addEventListener("click", cheer);
+  $("qrInput").addEventListener("change", e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";   // allow re-picking the same file later
+    handleQrFile(file);
+  });
+  $("qrRemoveBtn").addEventListener("click", () => removeQr(false));
+  $("shareCardBtn").addEventListener("click", () =>
+    downloadShareCard().catch(err => { console.error(err); toast("⚠️ Share card failed: " + err.message); }));
+  $("deleteDraftBtn").addEventListener("click", deleteSavedData);
+  $("f_tax44").addEventListener("change", () => { saveDraft(); rerenderCard(); });
+  addEventListener("beforeunload", () => {
+    if (qrObjectURL) URL.revokeObjectURL(qrObjectURL);
+    if (uploadedPhotoURL) URL.revokeObjectURL(uploadedPhotoURL);
+  });
   $("copyShareBtn").addEventListener("click", () => copyText($("shareText").value, "Share text copied ✓"));
   $("copyLinkBtn").addEventListener("click", e => copyText(e.currentTarget.dataset.url || location.href, "Link copied ✓"));
   $("heroTryBtn").addEventListener("click", async () => {
@@ -721,6 +986,7 @@ async function init() {
       isSample = draft.__sample === true;   // a saved sample stays a sample
       if (draft.rescuer) $("f_rescuer").value = draft.rescuer;
       if (draft.contact) $("f_contact").value = draft.contact;
+      if (draft.tax44) $("f_tax44").checked = true;
     }
   } catch (e) { /* private mode etc. */ }
   if (!restored) writeForm(PRESETS[0].profile);

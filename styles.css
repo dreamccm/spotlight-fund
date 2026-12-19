@@ -140,3 +140,20 @@ footer{color:var(--muted);font-size:.92rem;text-align:center;padding:10px 20px 3
   .progress div{transition:none}
   html{scroll-behavior:auto}
 }
+
+/* A2/A3/A4/A8+B2: trust pack, DuitNow QR, share card, PDPA, culture copy */
+.checkbox-row{display:flex;flex-direction:row;align-items:flex-start;gap:10px;font-weight:600;margin:0 0 14px;cursor:pointer}
+.checkbox-row input{width:24px;height:24px;min-height:24px;flex:0 0 auto;margin-top:2px;accent-color:var(--accent)}
+.qr-input{margin:0 0 14px}
+.qr-upload-btn{min-height:72px}
+.qr-input .fineprint{margin:8px 0}
+.small-btn{min-height:44px;padding:8px 14px;margin-left:6px}
+.trust-badges{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.trust-badge{display:inline-block;font-size:.82rem;font-weight:800;padding:4px 11px;border-radius:999px;border:1px solid}
+.trust-badge.pending{background:#fef3c7;color:#92400e;border-color:#f59e0b}
+.trust-badge.tax{background:#dcfce7;color:#14532d;border-color:#15803d}
+.culture-note{background:#fff7ed;border:1px solid var(--line);border-radius:10px;padding:11px 14px}
+.qr-block{text-align:center;border:2px dashed var(--accent);border-radius:14px;background:#fff;padding:18px 14px;margin-top:16px}
+.qr-block h4{margin:0 0 6px;font-size:1.1rem}
+.qr-img{width:min(240px,80vw);height:auto;background:#fff;padding:10px;border:1px solid var(--line);border-radius:12px}
+.qr-block p{margin:8px auto 0;max-width:520px}
