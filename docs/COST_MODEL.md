@@ -8,12 +8,12 @@ GitHub Pages에서 내려받는 파일만 집계. ONNX Runtime WASM은 jsDelivr 
 
 | 파일 | 원본 | gzip 전송량 |
 |---|---|---|
-| index.html | 17,910 B | 6,242 B |
-| app.js | 68,988 B | 22,550 B |
+| index.html | 19,291 B | 6,745 B |
+| app.js | 72,304 B | 23,659 B |
 | styles.css | 12,086 B | 3,484 B |
 | model_meta.json | 30,201 B | 7,369 B |
 | model.onnx.b64.part01~06 | 5,104,901 B | 754,207 B |
-| **합계 (첫 방문)** | **5,233,859 B** | **793,776 B = 0.794 MB ≈ 0.79 MB** |
+| **합계 (첫 방문)** | **5,238,783 B** | **795,464 B = 0.795 MB ≈ 0.80 MB** |
 
 - 추론은 100% 브라우저 내 실행(ONNX Runtime Web)이라 서버 추론 비용 $0.
 - 재방문 시 브라우저 캐시로 모델 재다운로드가 없어 전송량은 위 수치보다 적음(상한으로 사용).
@@ -25,9 +25,9 @@ GitHub Pages 무료 한도: 월 100 GB 소프트 한도, 사이트 1 GB
 
 | MAU | 첫 방문 기준 월 전송량 | 무료 한도 사용률 | 월 운영비 |
 |---|---|---|---|
-| 1,000 | 0.79 GB | 0.8% | **$0** |
-| 10,000 | 7.94 GB | 7.9% | **$0** |
-| 100,000 | 79.4 GB | 79.4% | **$0** (한도 내) |
+| 1,000 | 0.80 GB | 0.8% | **$0** |
+| 10,000 | 7.95 GB | 8.0% | **$0** |
+| 100,000 | 79.5 GB | 79.5% | **$0** (한도 내) |
 
 - **월 활성 1,000명당 정적 운영비 $0** (추론·호스팅·DB 없음). 단, 운영 단계의 응원 서버 검증·검증된 QR 서빙·실시간 모금액 표시는 소규모 백엔드가 필요하며 파일럿 규모 기준 월 약 US$5로 별도 예산을 잡고 위 $0 수치에서 제외함. 스폰서 매치금은 플랫폼이 보관하지 않고 스폰서가 보호소에 직접 지급하는 설계.
 - 대역폭 표는 MAU 1명당 월 1회 첫 방문을 가정한 상한임(재방문은 캐시로 더 적음). 후원 전환 가정도 방문자가 아닌 MAU 기준임.
@@ -50,4 +50,4 @@ GitHub Pages 무료 한도: 월 100 GB 소프트 한도, 사이트 1 GB
 
 ## 영문 요약 (English summary)
 
-> Spotlight Fund's diagnosis and card generation run at effectively zero marginal cost: a static site (GitHub-hosted first-visit files 0.794 MB gzipped; the ONNX Runtime WASM is CDN-served and cached after first visit, so a first visit downloads more in total) with the model executing 100% in the visitor's browser — no inference server or paid API. Assuming one first visit per MAU per month (an upper bound; repeat visits are cached), 1,000 MAU is ~0.79 GB of GitHub-hosted bandwidth, under 1% of GitHub Pages' free 100 GB/month, so static operating cost is **$0 per 1,000 MAU**; even 100,000 MAU stays within the free tier. Production cheer verification, verified-QR serving and live totals need a small backend budgeted at roughly US$5/month at pilot scale, excluded from the $0 figures; a cheer-match sponsor would pay the shelter directly, so the platform holds no pool. Under a stated assumption of 1% of MAU donating RM10, 1,000 MAU yields RM100/month before payment fees.
+> Spotlight Fund's diagnosis and card generation run at effectively zero marginal cost: a static site (GitHub-hosted first-visit files 0.795 MB gzipped; the ONNX Runtime WASM is CDN-served and cached after first visit, so a first visit downloads more in total) with the model executing 100% in the visitor's browser — no inference server or paid API. Assuming one first visit per MAU per month (an upper bound; repeat visits are cached), 1,000 MAU is ~0.80 GB of GitHub-hosted bandwidth, under 1% of GitHub Pages' free 100 GB/month, so static operating cost is **$0 per 1,000 MAU**; even 100,000 MAU stays within the free tier. Production cheer verification, verified-QR serving and live totals need a small backend budgeted at roughly US$5/month at pilot scale, excluded from the $0 figures; a cheer-match sponsor would pay the shelter directly, so the platform holds no pool. Under a stated assumption of 1% of MAU donating RM10, 1,000 MAU yields RM100/month before payment fees.

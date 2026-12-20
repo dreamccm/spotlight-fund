@@ -57,7 +57,7 @@ competition page and place it under `data/` to rerun the scripts.
 ## Running cost
 
 Static hosting + browser inference ≈ **$0/month** at hackathon scale.
-GitHub-hosted first-visit files are 0.794 MB gzipped; the ONNX Runtime WASM
+GitHub-hosted first-visit files are 0.795 MB gzipped; the ONNX Runtime WASM
 is CDN-served and cached after first visit, so a first visit downloads more
 in total. Production cheer verification / verified-QR serving / live totals
 need a small backend (roughly US$5/month at pilot scale), excluded above.

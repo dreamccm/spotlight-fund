@@ -54,7 +54,7 @@ const PRESETS = [
 function textFeatures(desc) {
   // Bracketed template placeholders are prompts, not claims about the pet:
   // they must not earn keyword/length credit before the rescuer fills them.
-  desc = desc.replace(/\[[^\]]*\]/g, " ");
+  desc = desc.replace(/\s*\[[^\]]*\]\.?/g, "");
   const low = desc.toLowerCase();
   const out = {};
   for (const [name, pat] of Object.entries(META.keyword_groups)) {
@@ -80,7 +80,9 @@ function textFeatures(desc) {
 }
 
 function buildFeatures(p) {
-  const desc = p.desc || "", name = (p.name || "").trim();
+  // Strip bracketed template placeholders before EVERY description feature
+  // (length/style/keyword), so an unfilled template earns no credit at all.
+  const desc = (p.desc || "").replace(/\s*\[[^\]]*\]\.?/g, ""), name = (p.name || "").trim();
   const words = desc.split(/\s+/).filter(w => w.length > 0);
   const f = {
     Type: p.type, Age: p.age, age_log1p: Math.log1p(Math.max(p.age, 0)),
@@ -92,7 +94,7 @@ function buildFeatures(p) {
     fee_log1p: Math.log1p(Math.max(p.fee, 0)), fee_is_zero: p.fee === 0 ? 1 : 0,
     State: p.state, VideoAmt: p.videos, PhotoAmt: p.photos,
     has_photo: p.photos > 0 ? 1 : 0, has_video: p.videos > 0 ? 1 : 0,
-    desc_chars: desc.length, desc_words: words.length, has_desc: desc.length > 0 ? 1 : 0,
+    desc_chars: desc.length, desc_words: words.length, has_desc: desc.trim().length > 0 ? 1 : 0,
     has_name: (name !== "" && name.toLowerCase() !== "no name") ? 1 : 0,
     name_len: (p.name || "").length,
     num_colors: [p.color1, p.color2, p.color3].filter(c => c !== 0).length,
@@ -293,7 +295,7 @@ async function diagnose(scroll = true) {
   const words = p.desc.replace(/\[[^\]]*\]/g, " ").split(/\s+/).filter(x => x).length;
   if (words < 50) await tryFix("✍️ Tell a fuller story (at least 50 words)", "2 minutes · writing",
     "Add only true details — age/story, training, food & living situation, contact method. " +
-    "The preview below simulates length only, with neutral filler words, not invented claims.",
+    "The preview below uses neutral filler words only, not invented claims.",
     // Length-only simulation with neutral filler (no keyword claims), matching
     // the notebook counterfactual which changes length features only.
     q => { q.desc = (q.desc + " " + "This pet is waiting and needs care every day. ".repeat(10)).trim(); },
