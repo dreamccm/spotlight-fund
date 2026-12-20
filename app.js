@@ -4,7 +4,7 @@
 
 const $ = id => document.getElementById(id);
 let META = null, session = null, lastProfile = null, lastPred = null, uploadedPhotoURL = null;
-let isSample = true, sponsorCoversFee = false, monthlyDonate = false, lastSpotlight = null;
+let isSample = true, sponsorCoversFee = false, monthlyDonate = false, lastSpotlight = null, lastEffProfile = null;
 let qrObjectURL = null;   // rescuer's own DuitNow QR image (object URL, session only, never uploaded)
 let sharedState = null;   // set when opened from a shared #pet=&goal=&score= link
 /* Display currency pack. Goals are set in RM; these fixed approximate rates
@@ -52,6 +52,9 @@ const PRESETS = [
 
 /* ---------------- feature extraction (parity with stage3.py) ---------------- */
 function textFeatures(desc) {
+  // Bracketed template placeholders are prompts, not claims about the pet:
+  // they must not earn keyword/length credit before the rescuer fills them.
+  desc = desc.replace(/\[[^\]]*\]/g, " ");
   const low = desc.toLowerCase();
   const out = {};
   for (const [name, pat] of Object.entries(META.keyword_groups)) {
@@ -206,13 +209,13 @@ function writeForm(p) {
   updateWordCount(); updateCheerName(p.name);
 }
 function updateWordCount() {
-  const w = $("f_desc").value.split(/\s+/).filter(x => x).length;
+  const w = $("f_desc").value.replace(/\[[^\]]*\]/g, " ").split(/\s+/).filter(x => x).length;
   const el = $("wordCount");
-  el.textContent = w === 0 ? "(no story yet — 50–200 words works best)"
-    : w < 50 ? `(${w} words — add a little more story, 50–200 is best)`
-    : w <= 200 ? `(${w} words — good length, 50–200 ✓)`
-    : `(${w} words — a bit long, 50–200 is best)`;
-  el.className = "wordcount " + (w >= 50 && w <= 200 ? "wc-good" : w === 0 ? "wc-bad" : "wc-warn");
+  el.textContent = w === 0 ? "(no story yet — aim for at least 50 true words)"
+    : w < 50 ? `(${w} words — add a little more true story; at least 50 helps)`
+    : w <= 200 ? `(${w} words — good readable length ✓)`
+    : `(${w} words — longer can still work; 50–200 is only a readability guide, not a cap)`;
+  el.className = "wordcount " + (w >= 50 ? "wc-good" : w === 0 ? "wc-bad" : "wc-warn");
   updateFormNotice();
 }
 function updateFormNotice() {
@@ -237,8 +240,6 @@ function stateName(id) {
 }
 
 /* ---------------- diagnosis ---------------- */
-const BUCKETS = ["adopted the same day", "adopted within a week", "adopted within a month",
-                 "adopted in 2–3 months", "still waiting after 100+ days"];
 function bucketOf(raw) {
   const th = META.thresholds;
   let b = 0; while (b < 4 && raw >= th[b]) b++;
@@ -254,6 +255,7 @@ async function diagnose(scroll = true) {
   const p = readForm();
   lastProfile = p;
   const eff = sponsorCoversFee ? { ...p, fee: 0 } : p;
+  lastEffProfile = eff;
   const raw = await predict(eff);
   if (seq !== diagnoseSeq) return;   // a newer diagnosis superseded this one
   lastPred = raw;
@@ -266,37 +268,43 @@ async function diagnose(scroll = true) {
   animateGauge(spotlight);
   const level = spotlight >= 70 ? "Needs spotlight most" : spotlight >= 55 ? "Needs a little more spotlight" : "Already shining";
   $("resultTitle").textContent = `${name}: ${level} (${spotlight}/100)`;
-  $("gauge").setAttribute("aria-label", `Spotlight score ${spotlight} out of 100. Higher means this pet needs more help to be seen.`);
+  $("gauge").setAttribute("aria-label", `Spotlight score ${spotlight} out of 100. Higher means this pet needs more help to be seen. It is a need ranking, not a probability or a promised date.`);
+  const tendency = bucket >= 3 ? "tended to wait longer than average"
+    : bucket <= 1 ? "tended to wait less than average" : "tended to wait about as long as average";
   $("resultSummary").textContent =
-    `Pets with profiles like ${name}'s were usually ${BUCKETS[bucket]}. ` +
+    `In past data, profiles like ${name}'s ${tendency}. The score is a need ranking, not a ` +
+    `probability or a promised date — even in the highest predicted band, only 56.9% waited 100+ days. ` +
+    (sponsorCoversFee ? "This score assumes sponsors cover the adoption fee. " : "") +
     (spotlight >= 45
       ? "A fundraiser page (below) can help people notice and support this pet."
       : "This profile is already strong — the small fixes below may still help.");
 
   /* counterfactual fixes */
   const fixes = [];
-  const tryFix = async (title, effort, body, mutate, action) => {
+  const tryFix = async (title, effort, body, mutate, action, label) => {
     const q = JSON.parse(JSON.stringify(eff)); mutate(q);
     const delta = raw - await predict(q);
-    fixes.push({ title, effort, body, delta, action });
+    fixes.push({ title, effort, body, delta, action, label: label || "Apply suggestion" });
   };
-  if (p.photos < 5) await tryFix("📸 Add photos (aim for 4–5)", "5 minutes · phone photos",
-    "Profiles with no photo stayed unadopted 100+ days 62.5% of the time, vs 25.7% with 4–5 photos.",
-    q => { q.photos = 5; }, "photos");
-  const words = p.desc.split(/\s+/).filter(x => x).length;
-  if (words < 50) await tryFix("✍️ Tell a fuller story (50–200 words)", "2 minutes · writing",
-    "Add age/story, training, food & living details and a contact method — profiles mentioning these waited less.",
-    // Neutral story words only: never simulate health/training claims that
-    // may not be true for this pet (guardrail, notebook section 7).
-    q => { q.desc = (q.desc + " " + (q.name || "This pet") + " is " + q.age +
-      " months old and waiting for a forever home. Friendly, gentle and good with family. " +
-      "Eats kibbles well at home. Please whatsapp us to adopt this sweet pet!").trim(); }, "desc");
+  if (p.photos < 5) await tryFix("📸 Add photos (aim for at least 4–5)", "5 minutes · phone photos",
+    "Profiles with no photo stayed unadopted 100+ days 62.5% of the time, vs 25.7% with 4–5 photos " +
+    "and 18.5% with 6 or more. Preview only — the score changes for real once the photos are added.",
+    q => { q.photos = 5; }, "photos", "Preview score");
+  const words = p.desc.replace(/\[[^\]]*\]/g, " ").split(/\s+/).filter(x => x).length;
+  if (words < 50) await tryFix("✍️ Tell a fuller story (at least 50 words)", "2 minutes · writing",
+    "Add only true details — age/story, training, food & living situation, contact method. " +
+    "The preview below simulates length only, with neutral filler words, not invented claims.",
+    // Length-only simulation with neutral filler (no keyword claims), matching
+    // the notebook counterfactual which changes length features only.
+    q => { q.desc = (q.desc + " " + "This pet is waiting and needs care every day. ".repeat(10)).trim(); },
+    "desc", "Add story template");
   if (!p.name.trim()) await tryFix("🏷️ Give them a name", "1 minute",
     "Nameless profiles stayed unadopted 100+ days 34.5% of the time, vs 27.4% with a name.",
     q => { q.name = "Buddy"; }, "name");
   if (p.videos === 0) await tryFix("🎬 Add a short video", "5 minutes · phone video",
-    "Profiles with a video stayed unadopted 100+ days 21.1% of the time, vs 28.3% without.",
-    q => { q.videos = 1; }, "video");
+    "Profiles with a video stayed unadopted 100+ days 21.1% of the time, vs 28.3% without. " +
+    "Preview only — add the real video to the listing for this to count.",
+    q => { q.videos = 1; }, "video", "Preview score");
   if (p.fee > 0 && !sponsorCoversFee) await tryFix("💛 Let sponsors cover the fee", "No work — use the page below",
     `A ${money(p.fee)} fee can slow enquiries. Spotlight Fund lets supporters cover it instead of the adopter.`,
     q => { q.fee = 0; }, "fee");
@@ -309,24 +317,25 @@ async function diagnose(scroll = true) {
       <span class="effort">${fx.effort}</span>
       <span class="delta">${helpLabel(fx.delta)}</span>
       <p>${fx.body}</p>
-      <button type="button" class="secondary apply-btn" data-action="${fx.action}">Apply suggestion</button></div>`).join("")
+      <button type="button" class="secondary apply-btn" data-action="${fx.action}">${fx.label}</button></div>`).join("")
     : `<div class="fix"><strong>🌟 Nothing major to fix</strong><p>This profile already covers the basics. Keep photos fresh and share it widely.</p></div>`;
 
   /* checklist */
   const tf = textFeatures(p.desc);
   const item = (ok, text) => `<li>${ok ? "✅" : "⬜"} ${text}</li>`;
   $("checklist").innerHTML =
-    item(p.photos >= 4, `4–5 photos (now ${p.photos})`) +
-    item(words >= 50 && words <= 200, `Description 50–200 words (now ${words})`) +
-    item(tf.kw_age_story_has, "Age / life story mentioned") +
-    item(tf.kw_training_has, "Training status mentioned (litter, leash…)") +
-    item(tf.kw_food_living_has, "Food & living situation mentioned") +
+    item(p.photos >= 4, `At least 4–5 photos — more can help (now ${p.photos})`) +
+    item(words >= 50, `Description at least 50 words; 50–200 is a readability guide, not a cap (now ${words})`) +
+    item(tf.kw_age_story_has, "Age / life story mentioned (only if true)") +
+    item(tf.kw_training_has, "Training status mentioned (litter, leash… — only if true)") +
+    item(tf.kw_food_living_has, "Food & living situation mentioned (only if true)") +
     item(tf.kw_cta_contact_has, "Clear contact / call to action") +
     item(!!p.name.trim(), "Has a name") +
     item(p.videos > 0, "Has a video") +
     `<li>ℹ️ Health info (vaccination, neutering/spaying) is shown as a trust signal. In historical data,
-     fully-treated pets often waited longer because they had been in care longer — so we never claim
-     treatment itself speeds or slows adoption.</li>`;
+     fully-treated pets often waited longer. That is consistent with a selection effect (pets in care
+     longer receive more treatment) and with other confounding — so we never claim treatment itself
+     speeds or slows adoption.</li>`;
 
   document.querySelectorAll(".apply-btn").forEach(btn =>
     btn.addEventListener("click", () => applySuggestion(btn.dataset.action)));
@@ -337,8 +346,18 @@ async function diagnose(scroll = true) {
 
 async function applySuggestion(action) {
   const name = $("f_name").value.trim() || "This pet";
-  if (action === "photos") { $("f_photos").value = 5; toast("📸 Photo count set to 5 — add the real photos in step 5."); }
-  else if (action === "video") { $("f_videos").value = 1; toast("🎬 Video added to the profile."); }
+  if (action === "photos" || action === "video") {
+    // Preview only: never change the profile or the shared score for media
+    // that has not actually been added yet.
+    if (!lastEffProfile || lastSpotlight === null) return;
+    const q = JSON.parse(JSON.stringify(lastEffProfile));
+    if (action === "photos") q.photos = 5; else q.videos = 1;
+    const preview = Math.round(Math.min(Math.max(await predict(q), 0), 4) / 4 * 100);
+    toast(action === "photos"
+      ? `📸 Preview only: with 5 real photos the score would be about ${preview}/100 (now ${lastSpotlight}/100). Add the photos in step 5, then check again — the shared score is unchanged until then.`
+      : `🎬 Preview only: with a real video on the listing the score would be about ${preview}/100 (now ${lastSpotlight}/100). Add the video, then check again — the shared score is unchanged until then.`);
+    return;
+  }
   else if (action === "fee") { sponsorCoversFee = true; toast("💛 Sponsors now cover the adoption fee on the page below."); }
   else if (action === "name") { $("profile").scrollIntoView({ behavior: "smooth" }); $("f_name").focus(); return; }
   else if (action === "desc") {
@@ -346,19 +365,20 @@ async function applySuggestion(action) {
     if (!ta.value.includes("[Training:")) {
       // Bracket placeholders only: never insert health/training claims that
       // may not be true for this pet.
-      ta.value = (ta.value + " " + name + " is [age] months old. " +
+      ta.value = (ta.value + " [Age/story: e.g. " + name + " is 3 months old, found near …]. " +
         "[Training: e.g. litter trained / leash trained / still learning]. " +
         "[Food: e.g. eats kibbles well]. [Home: e.g. indoor, apartment-friendly]. " +
         "[Personality: e.g. friendly, good with children and other pets]. " +
         "[Health: e.g. vaccinated / neutered / dewormed — only if true]. " +
-        "Please whatsapp [your number] to adopt!").trim();
-      toast("✍️ Story template added — replace every [bracket] with what is true for this pet.");
+        "[Contact: e.g. please whatsapp your number to adopt]").trim();
+      toast("✍️ Story template added — replace every [bracket] with what is true for this pet. Bracketed placeholders do not count toward the score.");
     }
-    updateWordCount();
+    updateWordCount(); isSample = false; saveDraft(); updateFormNotice();
     $("profile").scrollIntoView({ behavior: "smooth" }); ta.focus();
+    return;   // no re-diagnosis until the rescuer writes the real story
   }
   isSample = false; saveDraft(); updateFormNotice();
-  try { await diagnose(action !== "desc"); } catch (err) { toast("⚠️ " + err.message); }
+  try { await diagnose(true); } catch (err) { toast("⚠️ " + err.message); }
 }
 
 /* Contact link: only a validated https:// URL becomes clickable; anything
@@ -432,7 +452,8 @@ function trustAboutHtml(name, taxMode) {
           in this device's browser storage until the rescuer deletes it (button above the card) or clears
           site data; nothing is retained on a server in this demo. In production, a PDPA notice and consent
           would state the retention period (while the fundraiser is active, plus accounting records) and
-          how to request deletion.</li>`;
+          how to request deletion. A share link the rescuer sends carries only the pet's name, goal and
+          score; diagnosis inputs themselves stay on the device in this demo.</li>`;
 }
 /* DuitNow QR block (A3): the rescuer's own QR image. The src is always a
    browser object URL created from a validated local file — never user text —
@@ -442,7 +463,9 @@ function qrBlockHtml(name) {
       <h4>🏦 Donate by DuitNow QR / <span lang="ms">Derma melalui DuitNow QR</span></h4>
       <img class="qr-img" src="${qrObjectURL}" alt="DuitNow QR code for ${esc(name)}'s shelter">
       <p><strong>Scan with your banking or eWallet app to send money directly to the shelter.</strong>
-      The platform never holds your money. Suggested amounts: ${[5, 10, 30, 50].map(a => money(a)).join(" · ")}.</p>
+      The platform never holds your money. Suggested amounts: RM5 · RM10 · RM30 · RM50${currency !== "RM"
+        ? ` (about ${[5, 10, 30, 50].map(a => money(a)).join(" · ")} — the QR itself is charged in RM, so the converted figures are display-only approximations)`
+        : ""}.</p>
       <p class="fineprint">Before confirming, check the recipient name in your app matches the shelter.
       This QR was added by the rescuer on their device and is not decoded or verified in this demo —
       in production the QR payload and recipient are verified before it is shown. Shelter
@@ -495,7 +518,9 @@ function renderFundraiser(p, spotlight) {
       <ul class="checklist">
         <li>🧑 Rescuer: <strong id="aboutRescuer">${esc($("f_rescuer").value.trim() || "not added yet")}</strong> · ${esc(stateName(p.state))}, Malaysia</li>
         <li>🔗 Profile / contact: <span id="aboutContact">${contactHtml()}</span></li>
-        <li>🎯 Goal ${money(goal)} = adoption fee ${money(p.fee)}${sponsorCoversFee ? " (covered by sponsors, not the adopter)" : ""} + 2 months of food &amp; care at ~${money(careTotal)}/month${qty > 1 ? ` (${money(monthlyCare)} × ${qty} pets)` : ""}, set by the rescuer.</li>
+        <li>🎯 Goal ${money(goal)} = adoption fee ${money(p.fee)}${sponsorCoversFee ? " (covered by sponsors, not the adopter)" : ""} + 2 months of food &amp; care at ~${money(careTotal)}/month${qty > 1 ? ` (${money(monthlyCare)} × ${qty} pets; the fee is counted once for the listing)` : ""},
+          rounded to the nearest RM10 with a RM150 minimum. It is a suggested goal set by the rescuer —
+          if the fee already includes neutering or care, that overlap should be checked before sharing.</li>
         <li>📊 The score is an estimate from 14,993 historical Malaysian profiles (2018–2019). It is not a promise that ${esc(name)} will be adopted by a certain date.</li>
         <li>${isSample ? "🐾 This is a <strong>sample pet</strong> for trying the demo." : "🐾 This page was made from details the rescuer entered."}</li>
         ${trustAboutHtml(name)}
@@ -556,12 +581,13 @@ function renderSharedLanding(s) {
     s.score === null ? "Spotlight score not shared" : `Spotlight score ${s.score} out of 100. Higher means this pet needs more help to be seen.`);
   $("resultSummary").textContent =
     `You opened a shared Spotlight Fund page for ${s.name}. ` +
-    (s.score === null ? "" : `Their spotlight score is ${s.score}/100 — higher means they need more help to be seen. `) +
+    (s.score === null ? "" : `Their spotlight score is ${s.score}/100 — a need ranking, not a probability; higher means they need more help to be seen. `) +
     "Cheer below, share the page, or check your own pet's profile in step 2.";
   $("fixGrid").innerHTML =
     `<div class="fix"><strong>💛 Help ${esc(s.name)} be seen</strong>
-       <p>Share this page with friends, or tap the cheer button below — 100 verified cheers
-       unlock a sponsor match in this demo design.</p></div>`;
+       <p>Share this page with friends, or tap the cheer button below. Cheers here are a demo
+       counter on this device, not verified yet — in production they are verified server-side
+       before a sponsor pays the shelter directly.</p></div>`;
   $("checklist").innerHTML =
     `<li>🔗 This page came from a share link, so only the name${s.score === null ? "" : ", score"}${s.goal === null ? "" : " and goal"} were carried over.</li>
      <li>📊 The score is an estimate from 14,993 historical Malaysian profiles (2018–2019), not a promise.</li>`;
@@ -584,8 +610,10 @@ function renderSharedLanding(s) {
     </div>
     <p class="sandbox-note">🧪 Demo only — no payment is taken here. The shelter's DuitNow QR is not
     carried in a share link (it stays on the rescuer's device in this demo), so these buttons are a
-    preview — ask the rescuer for their share-card image, which carries the QR, or their payment page.
-    In production the verified QR is served with the page. The platform never holds the money.</p>`}
+    preview, so a recipient of this link cannot donate from it yet — ask the rescuer for their
+    share-card image, which carries the QR, or their payment page. In production a small backend
+    serves the verified QR and live total with the page (budgeted separately from the $0 static
+    demo; see the Writeup cost note). The platform never holds the money.</p>`}
     <details class="about-fund">
       <summary>About this fundraiser</summary>
       <ul class="checklist">${trustAboutHtml(s.name, "unknown")}</ul>
@@ -807,7 +835,7 @@ function deleteSavedData() {
   $("photoPreview").classList.add("hidden"); $("photoPreview").removeAttribute("src");
   $("photoMetrics").innerHTML = "";
   $("photoChecklist").innerHTML =
-    `<li>📸 Aim for <strong>4–5 photos</strong>. Pets with no photo waited much longer.</li>
+    `<li>📸 Aim for <strong>at least 4–5 photos</strong> — more can help. Pets with no photo waited much longer.</li>
      <li>🔍 Avoid blur. Take photos in daylight and tap to focus.</li>
      <li>🐶 Show the face clearly.</li>
      <li>🎀 A cute accessory or a group photo can help a little.</li>`;
@@ -942,8 +970,8 @@ function renderCheerGoal() {
   $("cheerBar").style.width = pct + "%";
   $("cheerProgress").setAttribute("aria-valuenow", String(Math.min(100, cheerCount)));
   $("cheerGoalText").textContent = cheerCount >= 100
-    ? `🎉 100 cheers reached — the ${money(50)} sponsor match would unlock now (demo design).`
-    : `${100 - cheerCount} more cheers to unlock the ${money(50)} sponsor match (demo design — no real sponsor yet).`;
+    ? `🎉 100 demo cheers on this device — in production, server-verified cheers would trigger the sponsor to pay the ${money(50)} match directly to the shelter.`
+    : `${100 - cheerCount} more demo cheers to reach 100 on this device (not verified yet — production verifies server-side before any sponsor match; no real sponsor yet).`;
 }
 function cheer() {
   const now = Date.now();
@@ -971,9 +999,11 @@ function cheer() {
   signals.push(`automation flag (navigator.webdriver): ${navigator.webdriver ? "YES" : "no"}`);
   signals.push(`cheers in last 10s: ${recent.length}, attempts: ${recentAttempts.length + 1}`);
   // webdriver alone does not block in the demo (judges may test with
-  // automation tools); it is shown as a signal and, in production, cheers
-  // are re-verified server-side before sponsor funds move. The other
-  // signals above (honeypot, rate, interaction, dwell) still block.
+  // automation tools); it is shown as a signal. This counter is NOT
+  // verification — one person could reach 100 on one device — so the UI
+  // never calls these "verified cheers". Production verifies server-side
+  // (account/device checks on a small backend, costed separately) and the
+  // sponsor then pays the shelter directly; the platform holds no pool.
   if (blocked) {
     $("botReport").innerHTML = `<span class="blocked">🚫 That cheer was not counted — it looked automated. Please tap at a normal speed.</span>
       <details><summary>Technical details</summary><p class="fineprint">${blocked}. Signals: ${signals.join(" · ")}</p></details>`;
@@ -984,8 +1014,9 @@ function cheer() {
   renderCheerGoal();
   $("botReport").innerHTML = `<span class="passed">✅ Thank you — cheer counted!</span>
     <details><summary>How we check cheers are real</summary>
-    <p class="fineprint">Signals: ${signals.join(" · ")}. In production, cheers are re-verified
-    server-side before sponsor matching funds are released.</p></details>`;
+    <p class="fineprint">Signals: ${signals.join(" · ")}. This is a demo counter on this device,
+    not verification. In production, cheers are verified server-side before the sponsor pays
+    the matching amount directly to the shelter.</p></details>`;
 }
 
 /* ---------------- motion (reduced-motion aware) ---------------- */

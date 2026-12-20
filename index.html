@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
 <header class="hero">
@@ -32,7 +32,7 @@
       <button class="hero-cta" id="heroTryBtn" type="button">▶ Try Brownie — 10 seconds</button>
       <div class="preview-card" aria-label="Example result preview">
         <span class="preview-emoji" aria-hidden="true">🐕</span>
-        <span><strong>Brownie · 95/100</strong><br>Needs spotlight most · Goal RM340</span>
+        <span><strong>Brownie · 95/100</strong><br>Needs spotlight most · Goal RM340<br><small>Need ranking, not a probability</small></span>
       </div>
     </div>
     <p class="model-status" id="modelStatus" role="status" aria-live="polite">Step 1 of 3: loading pet data…</p>
@@ -44,7 +44,7 @@
   <!-- ============ 1. presets ============ -->
   <section class="card" id="presets">
     <h2>1 · Try a sample pet</h2>
-    <p class="hint">Tap a pet to see the result. Or fill in your own pet below. Your details stay on this phone.</p>
+    <p class="hint">Tap a pet to see the result. Or fill in your own pet below. Diagnosis details stay on this phone; a share link you send carries only name, goal and score.</p>
     <div class="preset-row" id="presetRow"></div>
   </section>
 
@@ -60,7 +60,7 @@
         <label>Gender
           <select id="f_gender"><option value="1">Male</option><option value="2">Female</option><option value="3">Litter / group listing</option></select></label>
         <label>State <select id="f_state"></select></label>
-        <label>Photos on profile <input id="f_photos" type="number" inputmode="numeric" min="0" max="30" value="1"><span class="range-hint">0–30 · 4–5 is best</span></label>
+        <label>Photos on profile <input id="f_photos" type="number" inputmode="numeric" min="0" max="30" value="1"><span class="range-hint">0–30 · at least 4–5, more can help</span></label>
         <label>Adoption fee (RM) <input id="f_fee" type="number" inputmode="numeric" min="0" max="5000" value="0"><span class="range-hint">RM0–5,000 · 0 if free</span></label>
       </div>
       <label class="wide">About this pet <span class="wordcount" id="wordCount"></span>
@@ -138,7 +138,8 @@
           <option value="THB">THB — Thai baht</option>
           <option value="PHP">PHP — Philippine peso</option>
         </select></label>
-      <p class="fineprint">Converted at fixed approximate rates for display only. The diagnosis model is
+      <p class="fineprint">Converted at fixed approximate rates for display only — a DuitNow QR is always
+      charged in RM, so converted amounts are not the amount paid. The diagnosis model is
       trained on Malaysian profiles, so treat scores outside Malaysia as a rough guide.</p>
     </div>
     <div class="rescuer-controls">
@@ -190,7 +191,7 @@
       </div>
       <div id="photoReport">
         <ul class="checklist" id="photoChecklist">
-          <li>📸 Aim for <strong>4–5 photos</strong>. Pets with no photo waited much longer.</li>
+          <li>📸 Aim for <strong>at least 4–5 photos</strong> — more can help. Pets with no photo waited much longer.</li>
           <li>🔍 Avoid blur. Take photos in daylight and tap to focus.</li>
           <li>🐶 Show the face clearly.</li>
           <li>🎀 A cute accessory or a group photo can help a little.</li>
@@ -203,14 +204,15 @@
   <!-- ============ 6. cheer ============ -->
   <section class="card" id="cheer">
     <h2>6 · Cheer wall</h2>
-    <p class="hint">Cheers show sponsors which pets people care about. In this demo design,
-    <strong>100 verified cheers unlock a sponsor match</strong> for this pet.</p>
+    <p class="hint">Cheers show sponsors which pets people care about. This is a
+    <strong>demo counter on this device — cheers are not verified yet</strong>. In production,
+    100 server-verified cheers would trigger a sponsor to pay a match directly to the shelter.</p>
     <div class="cheer-row">
       <button class="primary" id="cheerBtn" type="button">💛 Cheer for this pet</button>
-      <div class="cheer-count"><strong id="cheerCount">0</strong><span>verified cheers</span></div>
+      <div class="cheer-count"><strong id="cheerCount">0</strong><span>demo cheers (this device)</span></div>
       <div class="cheer-goal">
         <div class="progress" role="progressbar" aria-label="Cheers toward sponsor match" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="cheerProgress"><div id="cheerBar" style="width:0%"></div></div>
-        <p class="fineprint" id="cheerGoalText">100 cheers to unlock the RM50 sponsor match (demo design — no real sponsor yet).</p>
+        <p class="fineprint" id="cheerGoalText">100 demo cheers on this device would reach the match threshold (not verified yet; no real sponsor yet).</p>
       </div>
       <input type="text" id="hp_field" name="website" tabindex="-1" autocomplete="off" class="hp" aria-label="Leave this field empty">
     </div>
@@ -230,17 +232,25 @@
           Photo composition flags alone could not predict photo scores (R² ≈ 0), so photos use an
           evidence-based checklist plus on-device brightness/sharpness (Laplacian variance) checks — never a fake score.</li>
         <li><strong>Honesty:</strong> improvement cards show <em>predicted</em> change from counterfactual
-          inputs, not proven cause and effect. Health-treatment correlations are selection effects and are
-          never used as advice.</li>
+          inputs, not proven cause and effect. Health-treatment correlations are consistent with a
+          selection effect (and other confounding) and are never used as advice. The spotlight score
+          is a need ranking, not a probability: even the highest predicted band waited 100+ days
+          only 56.9% of the time in holdouts.</li>
         <li><strong>Cheer anti-abuse:</strong> client-side rate limiting (blocked attempts count too),
           honeypot field, real-interaction and dwell-time checks. The
           <code>navigator.webdriver</code> automation flag is shown as a signal but does not block
-          on its own in this demo; production re-verifies server-side before sponsor funds move.</li>
+          on its own in this demo. This counter is not verification — one person could reach 100 on
+          one device — so production adds server-side account/device verification on a small backend
+          (budgeted separately from the $0 static demo) and the sponsor pays the shelter directly;
+          the platform holds no match pool.</li>
         <li><strong>Money flow:</strong> a rescuer can add their shelter's own DuitNow QR image to the card;
           supporters scan it and pay the shelter directly — the platform never holds the money. Without a QR,
           donate buttons are a sandbox demo. Overflow, receipt-update, shelter-verification (pending in this
-          demo) and conditional LHDN s.44(6) tax-badge policies are stated on every card.</li>
-        <li><strong>Privacy (PDPA):</strong> profile, photo and QR are processed in the browser only; cards show
+          demo) and conditional LHDN s.44(6) tax-badge policies are stated on every card. A demo
+          share link carries only name/goal/score, so its recipient cannot donate from the link yet;
+          production serves the verified QR and live total from the same small backend.</li>
+        <li><strong>Privacy (PDPA):</strong> diagnosis inputs, photo and QR are processed in the browser only;
+          a share link carries only name, goal and score. Cards show
           state, never an exact address or phone number. The on-device draft can be deleted from the
           fundraiser section; production would add a PDPA notice, consent and a stated retention period.</li>
         <li><strong>Supply chain:</strong> the ONNX Runtime loader script is pinned with an SRI
@@ -250,7 +260,10 @@
         <li><strong>PWA:</strong> installable (Add to Home Screen); a service worker caches the app and the
           AI model, so repeat visits are fast and diagnosis works offline.</li>
         <li><strong>Currencies:</strong> RM/USD/SGD/IDR/THB/PHP display pack at fixed approximate rates;
-          goals are still set in RM. The model itself is Malaysia-trained — a stated limit, not hidden.</li>
+          goals are set in RM and a DuitNow QR is charged in RM, so conversions are display-only.
+          The model itself is Malaysia-trained — a stated limit, not hidden. First-visit transfer of
+          GitHub-hosted files is 0.794 MB gzipped; the ONNX Runtime WASM is served by CDN and cached
+          after first visit, so a first visit downloads more than 0.794 MB in total.</li>
         <li><strong>Scope:</strong> Malaysia first; localisable for Southeast Asia with local data, currency and language packs.</li>
       </ul>
     </details>
@@ -267,6 +280,6 @@
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js"
   integrity="sha384-6hgW9I+eQKl5CrHLstudPd4L3E2eTYHm+qNKvf4pI+RZnfBJILOHAiaalHV+trgG"
   crossorigin="anonymous"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

@@ -9,9 +9,9 @@
    - Model parts, metadata, icons, CDN runtime: stale-while-revalidate —
      served from cache immediately, refreshed in the background.
    Bump CACHE and the ?v= query in index.html/CORE together on each deploy. */
-const CACHE = "spotlight-fund-v11";
+const CACHE = "spotlight-fund-v12";
 const CORE = [
-  "./", "./index.html", "./styles.css?v=11", "./app.js?v=11",
+  "./", "./index.html", "./styles.css?v=12", "./app.js?v=12",
   "./model_meta.json", "./manifest.webmanifest", "./icon.svg",
   "./og.png", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png",
   "./model/model.onnx.b64.part01", "./model/model.onnx.b64.part02",

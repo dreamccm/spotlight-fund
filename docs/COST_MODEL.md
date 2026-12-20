@@ -4,7 +4,7 @@
 
 ## 실측 페이지 무게 (2026-12-20 현재 파일)
 
-GitHub Pages에서 내려받는 파일만 집계. ONNX Runtime WASM은 jsDelivr CDN에서 로드되어 호스팅 대역폭에 포함되지 않음.
+GitHub Pages에서 내려받는 파일만 집계. ONNX Runtime WASM은 jsDelivr CDN에서 로드되어 호스팅 대역폭에 포함되지 않으며, 따라서 사용자의 첫 방문 총 다운로드량은 아래 합계보다 큼(WASM은 첫 방문 후 캐시됨).
 
 | 파일 | 원본 | gzip 전송량 |
 |---|---|---|
@@ -29,7 +29,8 @@ GitHub Pages 무료 한도: 월 100 GB 소프트 한도, 사이트 1 GB
 | 10,000 | 7.94 GB | 7.9% | **$0** |
 | 100,000 | 79.4 GB | 79.4% | **$0** (한도 내) |
 
-- **월 활성 1,000명당 운영비 $0** (추론·호스팅·DB 모두 없음).
+- **월 활성 1,000명당 정적 운영비 $0** (추론·호스팅·DB 없음). 단, 운영 단계의 응원 서버 검증·검증된 QR 서빙·실시간 모금액 표시는 소규모 백엔드가 필요하며 파일럿 규모 기준 월 약 US$5로 별도 예산을 잡고 위 $0 수치에서 제외함. 스폰서 매치금은 플랫폼이 보관하지 않고 스폰서가 보호소에 직접 지급하는 설계.
+- 대역폭 표는 MAU 1명당 월 1회 첫 방문을 가정한 상한임(재방문은 캐시로 더 적음). 후원 전환 가정도 방문자가 아닌 MAU 기준임.
 - 한도를 넘는 규모에서는 Cloudflare Pages 등 정적 호스팅으로 이전해도 구조 변경 없이 $0 유지 가능(추측이 아닌 정적 파일 이전).
 - 주의: GitHub Pages 약관상 상거래·온라인 비즈니스 용도 제한이 있어, 실결제를 붙이는 운영 단계에서는 Cloudflare Pages 등 정적 호스팅으로 이전할 계획. 현재 데모는 샌드박스 결제라 해당 없음.
 
@@ -49,4 +50,4 @@ GitHub Pages 무료 한도: 월 100 GB 소프트 한도, 사이트 1 GB
 
 ## 영문 요약 (English summary)
 
-> Spotlight Fund runs at effectively zero marginal cost. The entire system is a static site (0.794 MB, ≈0.79 MB, gzipped on first visit, measured on the current files) with the adoption-speed model executing 100% in the visitor's browser via ONNX Runtime Web — there is no inference server, database, or paid API. At 1,000 monthly active users this is ~0.79 GB of bandwidth, under 1% of GitHub Pages' free 100 GB/month allowance, so operating cost is **$0 per 1,000 monthly active users**; even 100,000 MAU stays within the free tier. Because costs do not scale with usage, essentially every ringgit donated (minus payment processing fees) reaches the shelter: under a conservative assumption of 1% donor conversion at RM10 average, 1,000 MAU yields RM100/month at ~100% margin.
+> Spotlight Fund's diagnosis and card generation run at effectively zero marginal cost: a static site (GitHub-hosted first-visit files 0.794 MB gzipped; the ONNX Runtime WASM is CDN-served and cached after first visit, so a first visit downloads more in total) with the model executing 100% in the visitor's browser — no inference server or paid API. Assuming one first visit per MAU per month (an upper bound; repeat visits are cached), 1,000 MAU is ~0.79 GB of GitHub-hosted bandwidth, under 1% of GitHub Pages' free 100 GB/month, so static operating cost is **$0 per 1,000 MAU**; even 100,000 MAU stays within the free tier. Production cheer verification, verified-QR serving and live totals need a small backend budgeted at roughly US$5/month at pilot scale, excluded from the $0 figures; a cheer-match sponsor would pay the shelter directly, so the platform holds no pool. Under a stated assumption of 1% of MAU donating RM10, 1,000 MAU yields RM100/month before payment fees.

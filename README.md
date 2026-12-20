@@ -5,7 +5,8 @@
 An AI profile coach and fundraiser generator for shelter pets, built for the
 [PetFinder.my AI Fur Good](https://www.kaggle.com/competitions/petfinder-ai-fur-good) hackathon.
 
-Some pets wait months for a home simply because their profile doesn't shine.
+Some pets wait months for a home, and their listings are often thin — an
+association in the data, not proof that the listing caused the wait.
 Spotlight Fund diagnoses a shelter pet's listing with on-device AI, shows
 exactly what to fix, and turns the waiting time into a fundraising page —
 in about a minute, at near-zero running cost.
@@ -21,11 +22,14 @@ in about a minute, at near-zero running cost.
 3. **Check the photo** — Client-side brightness/sharpness/contrast checks
    plus an evidence-based photo checklist.
 4. **Fundraise** — Auto-generate a fundraising page with a suggested goal
-   (adoption fee + two months of care), share text, and a sandbox donate
-   button. In production, donations would route through the shelter's own
-   payment link — the platform never holds funds.
-5. **Cheer** — Verified-engagement demo with honeypot, rate limiting, and
-   behavior signals to filter bots before sponsor matching.
+   (adoption fee counted once + two months of care per pet, rounded to the
+   nearest RM10, RM150 minimum), share text, and a sandbox donate button.
+   In production, donations route through the shelter's own payment link —
+   the platform never holds funds. A demo share link carries only
+   name/goal/score, so its recipient cannot donate from the link yet.
+5. **Cheer** — Demo counter on one device (not verified yet) with honeypot,
+   rate limiting, and behavior signals shown openly. Production verifies
+   server-side before a sponsor pays the shelter directly.
 
 ## Model
 
@@ -53,8 +57,11 @@ competition page and place it under `data/` to rerun the scripts.
 ## Running cost
 
 Static hosting + browser inference ≈ **$0/month** at hackathon scale.
-Per-1,000-active-user cost is dominated by CDN bandwidth for the model file
-(~0.6 MB gzipped, cached after first visit).
+GitHub-hosted first-visit files are 0.794 MB gzipped; the ONNX Runtime WASM
+is CDN-served and cached after first visit, so a first visit downloads more
+in total. Production cheer verification / verified-QR serving / live totals
+need a small backend (roughly US$5/month at pilot scale), excluded above.
+See `docs/COST_MODEL.md`.
 
 ## License
 
